@@ -37,112 +37,168 @@ class MealCard extends StatelessWidget {
           width: hasCartQty ? 2.5 : AppTheme.borderWidth,
         ),
       ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        child: Padding(
-          padding: const EdgeInsets.all(AppTheme.spacingSm),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Top row: Category icon badge + Cart quantity or Out-of-Stock badge
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Top Photo / Category Visual Banner
+            Expanded(
+              flex: 5,
+              child: Stack(
+                fit: StackFit.expand,
                 children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: isOutOfStock
-                          ? AppTheme.border
-                          : AppTheme.secondaryLight,
-                      borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                  if (meal.photoPath != null)
+                    ColorFiltered(
+                      colorFilter: isOutOfStock
+                          ? const ColorFilter.mode(
+                              Color(0x99FAF7F2),
+                              BlendMode.lighten,
+                            )
+                          : const ColorFilter.mode(
+                              Colors.transparent,
+                              BlendMode.srcOver,
+                            ),
+                      child: Image.asset(
+                        meal.photoPath!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => _CategoryFallbackBanner(
+                          meal: meal,
+                          isOutOfStock: isOutOfStock,
+                        ),
+                      ),
+                    )
+                  else
+                    _CategoryFallbackBanner(
+                      meal: meal,
+                      isOutOfStock: isOutOfStock,
                     ),
-                    child: Icon(
-                      meal.category.icon,
-                      size: 28,
-                      color: isOutOfStock
-                          ? AppTheme.inkMuted
-                          : AppTheme.secondary,
-                    ),
-                  ),
-                  const Spacer(),
+
+                  // Status / Cart Quantity Badge
                   if (isOutOfStock)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.dangerLight,
-                        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                        border: Border.all(color: AppTheme.danger, width: 1),
-                      ),
-                      child: Text(
-                        outOfStockLabel,
-                        style: const TextStyle(
-                          color: AppTheme.danger,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.dangerLight,
+                          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                          border: Border.all(color: AppTheme.danger, width: 1.5),
+                        ),
+                        child: Text(
+                          outOfStockLabel,
+                          style: const TextStyle(
+                            color: AppTheme.danger,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     )
                   else if (hasCartQty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.primary,
-                        borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-                      ),
-                      child: Text(
-                        '×$quantityInCart',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: AppTheme.tabularFigures,
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.primary,
+                          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                          border: Border.all(color: Colors.white, width: 1.5),
+                        ),
+                        child: Text(
+                          '×$quantityInCart',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
                         ),
                       ),
                     ),
                 ],
               ),
-              const SizedBox(height: AppTheme.spacingSm),
+            ),
 
-              // Meal Name
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    meal.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: isOutOfStock ? AppTheme.inkMuted : AppTheme.ink,
-                      height: 1.2,
-                    ),
+            // Bottom Meal Name & Price
+            Expanded(
+              flex: 4,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppTheme.spacingSm,
+                  vertical: 10,
+                ),
+                decoration: const BoxDecoration(
+                  border: Border(
+                    top: BorderSide(color: AppTheme.border, width: 1),
                   ),
                 ),
-              ),
-              const SizedBox(height: 6),
-
-              // Price in ₱
-              Text(
-                formatPeso(meal.price),
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: isOutOfStock ? AppTheme.inkMuted : AppTheme.primary,
-                  fontFeatures: AppTheme.tabularFigures,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        meal.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                          color: isOutOfStock ? AppTheme.inkMuted : AppTheme.ink,
+                          height: 1.15,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      formatPeso(meal.price),
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        color:
+                            isOutOfStock ? AppTheme.inkMuted : AppTheme.primary,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+class _CategoryFallbackBanner extends StatelessWidget {
+  final Meal meal;
+  final bool isOutOfStock;
+
+  const _CategoryFallbackBanner({
+    required this.meal,
+    required this.isOutOfStock,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: isOutOfStock ? AppTheme.border : AppTheme.secondaryLight,
+      alignment: Alignment.center,
+      child: Icon(
+        meal.category.icon,
+        size: 46,
+        color: isOutOfStock ? AppTheme.inkMuted : AppTheme.secondary,
       ),
     );
   }

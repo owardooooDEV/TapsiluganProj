@@ -7,6 +7,7 @@ import '../../core/widgets/feedback_banner.dart';
 import '../../core/widgets/labeled_action_button.dart';
 import '../../data/models/meal.dart';
 import '../../data/repositories/repository_providers.dart';
+import '../orders/order_history_screen.dart';
 import 'payment_sheet.dart';
 import 'pos_controller.dart';
 import 'widgets/meal_card.dart';
@@ -48,9 +49,10 @@ class PosScreen extends ConsumerWidget {
               variant: ActionButtonVariant.outlined,
               onPressed: onOpenPastOrders ??
                   () {
-                    showAppFeedback(
-                      context,
-                      strings.comingSoonTitle(strings.pastOrdersButton),
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const OrderHistoryScreen(),
+                      ),
                     );
                   },
             ),
@@ -83,7 +85,7 @@ class PosScreen extends ConsumerWidget {
                     crossAxisCount: crossAxisCount,
                     mainAxisSpacing: AppTheme.spacingSm,
                     crossAxisSpacing: AppTheme.spacingSm,
-                    childAspectRatio: 1.05,
+                    childAspectRatio: 0.88,
                   ),
                   itemCount: filteredMeals.length,
                   itemBuilder: (context, index) {

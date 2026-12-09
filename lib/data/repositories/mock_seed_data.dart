@@ -103,6 +103,7 @@ class MockSeedData {
           name: 'Tapsilog',
           price: 95,
           category: MealCategory.silog,
+          photoPath: 'assets/images/meals/tapsilog.jpg',
           ingredients: [
             MealIngredient(inventoryItemId: 'inv_tapa', quantityPerMeal: 1),
             MealIngredient(inventoryItemId: 'inv_egg', quantityPerMeal: 1),
@@ -114,6 +115,7 @@ class MockSeedData {
           name: 'Longsilog',
           price: 85,
           category: MealCategory.silog,
+          photoPath: 'assets/images/meals/longsilog.jpg',
           ingredients: [
             MealIngredient(inventoryItemId: 'inv_longga', quantityPerMeal: 1),
             MealIngredient(inventoryItemId: 'inv_egg', quantityPerMeal: 1),
@@ -125,6 +127,7 @@ class MockSeedData {
           name: 'Tosilog',
           price: 85,
           category: MealCategory.silog,
+          photoPath: 'assets/images/meals/tosilog.jpg',
           ingredients: [
             MealIngredient(inventoryItemId: 'inv_tocino', quantityPerMeal: 1),
             MealIngredient(inventoryItemId: 'inv_egg', quantityPerMeal: 1),
@@ -136,6 +139,7 @@ class MockSeedData {
           name: 'Bangsilog',
           price: 105,
           category: MealCategory.silog,
+          photoPath: 'assets/images/meals/bangsilog.jpg',
           ingredients: [
             MealIngredient(inventoryItemId: 'inv_bangus', quantityPerMeal: 1),
             MealIngredient(inventoryItemId: 'inv_egg', quantityPerMeal: 1),
@@ -176,6 +180,7 @@ class MockSeedData {
           name: 'Kanin / Sinangag',
           price: 20,
           category: MealCategory.extras,
+          photoPath: 'assets/images/meals/sinangag.jpg',
           ingredients: [
             MealIngredient(inventoryItemId: 'inv_rice', quantityPerMeal: 1),
           ],
@@ -194,6 +199,7 @@ class MockSeedData {
           name: 'Softdrinks',
           price: 25,
           category: MealCategory.drinks,
+          photoPath: 'assets/images/meals/softdrinks.jpg',
           ingredients: [
             MealIngredient(
               inventoryItemId: 'inv_softdrinks',
@@ -206,6 +212,7 @@ class MockSeedData {
           name: 'Kape',
           price: 20,
           category: MealCategory.drinks,
+          photoPath: 'assets/images/meals/kape.jpg',
           ingredients: [
             MealIngredient(inventoryItemId: 'inv_coffee', quantityPerMeal: 1),
           ],
