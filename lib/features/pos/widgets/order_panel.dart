@@ -82,30 +82,12 @@ class OrderPanel extends ConsumerWidget {
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(AppTheme.spacingLg),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.receipt_long_outlined,
-                            size: 52,
-                            color: AppTheme.inkMuted,
-                          ),
-                          const SizedBox(height: AppTheme.spacingSm),
-                          Text(
-                            strings.emptyOrderTitle,
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            strings.emptyOrderHint,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 18,
+                      child: Text(
+                        strings.emptyOrderMessage,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
                               color: AppTheme.inkMuted,
                             ),
-                          ),
-                        ],
                       ),
                     ),
                   )

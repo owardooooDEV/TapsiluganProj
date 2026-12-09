@@ -2,20 +2,28 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/confirm_dialog.dart';
 import '../../core/widgets/feedback_banner.dart';
 import '../../core/widgets/labeled_action_button.dart';
 import '../../data/models/inventory_item.dart';
+
+class InventoryFormResult {
+  final InventoryItem? savedItem;
+  final bool deleted;
+
+  const InventoryFormResult({this.savedItem, this.deleted = false});
+}
 
 class InventoryItemFormSheet extends ConsumerStatefulWidget {
   final InventoryItem? existingItem;
 
   const InventoryItemFormSheet({super.key, this.existingItem});
 
-  static Future<InventoryItem?> show(
+  static Future<InventoryFormResult?> show(
     BuildContext context, {
     InventoryItem? existingItem,
   }) {
-    return showModalBottomSheet<InventoryItem>(
+    return showModalBottomSheet<InventoryFormResult>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppTheme.surface,
@@ -79,6 +87,7 @@ class _InventoryItemFormSheetState
   Widget build(BuildContext context) {
     final strings = ref.watch(appStringsProvider);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final isEditing = widget.existingItem != null;
 
     return SafeArea(
       child: Padding(
@@ -97,8 +106,8 @@ class _InventoryItemFormSheetState
                 children: [
                   Expanded(
                     child: Text(
-                      widget.existingItem != null
-                          ? '${strings.editButton} ${widget.existingItem!.name}'
+                      isEditing
+                          ? strings.editInventoryItemTitle
                           : strings.addInventoryItemButton,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
@@ -146,7 +155,7 @@ class _InventoryItemFormSheetState
                       label: Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
-                          vertical: 8,
+                          vertical: 10,
                         ),
                         child: Text(
                           unit.label,
@@ -266,6 +275,48 @@ class _InventoryItemFormSheetState
                 expand: true,
                 onPressed: () => _submit(strings),
               ),
+
+              if (isEditing) ...[
+                const SizedBox(height: AppTheme.spacingLg),
+                const Divider(),
+                const SizedBox(height: AppTheme.spacingMd),
+                OutlinedButton(
+                  onPressed: () async {
+                    final confirmed = await showConfirmDialog(
+                      context: context,
+                      title: strings.removeItemConfirmTitle(
+                        widget.existingItem!.name,
+                      ),
+                      message: strings.removeItemConfirmBody,
+                      yesLabel: strings.yesButton,
+                      noLabel: strings.noButton,
+                    );
+                    if (confirmed && context.mounted) {
+                      Navigator.of(context).pop(
+                        const InventoryFormResult(deleted: true),
+                      );
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(
+                      double.infinity,
+                      AppTheme.minTouchTarget,
+                    ),
+                    foregroundColor: AppTheme.danger,
+                    side: const BorderSide(
+                      color: AppTheme.danger,
+                      width: AppTheme.borderWidth,
+                    ),
+                  ),
+                  child: Text(
+                    strings.deleteInventoryItemButton,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -289,14 +340,16 @@ class _InventoryItemFormSheetState
     }
 
     Navigator.of(context).pop(
-      InventoryItem(
-        id: widget.existingItem?.id ??
-            'inv_${DateTime.now().millisecondsSinceEpoch}',
-        name: name,
-        quantity: qty,
-        unit: _unit,
-        lowStockThreshold: threshold,
-        costPerUnit: cost,
+      InventoryFormResult(
+        savedItem: InventoryItem(
+          id: widget.existingItem?.id ??
+              'inv_${DateTime.now().millisecondsSinceEpoch}',
+          name: name,
+          quantity: qty,
+          unit: _unit,
+          lowStockThreshold: threshold,
+          costPerUnit: cost,
+        ),
       ),
     );
   }

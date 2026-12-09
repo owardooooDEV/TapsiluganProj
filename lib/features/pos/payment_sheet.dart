@@ -149,7 +149,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                       label: strings.amountDueLabel,
                       value: formatPeso(widget.totalAmount),
                       valueColor: AppTheme.primary,
-                      isLarge: true,
+                      valueFontSize: 26,
                     ),
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 10),
@@ -161,8 +161,9 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                           ? formatPeso(_enteredAmount)
                           : formatPeso(widget.totalAmount),
                       valueColor: AppTheme.ink,
+                      valueFontSize: 22,
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     _SummaryRow(
                       label: strings.changeLabel,
                       value: formatPeso(_change),
@@ -170,7 +171,8 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                               _enteredAmount < widget.totalAmount)
                           ? AppTheme.warning
                           : AppTheme.success,
-                      isLarge: true,
+                      valueFontSize: 42,
+                      labelFontSize: 22,
                     ),
                     if (_hasEnteredCash &&
                         _enteredAmount < widget.totalAmount) ...[
@@ -246,13 +248,15 @@ class _SummaryRow extends StatelessWidget {
   final String label;
   final String value;
   final Color valueColor;
-  final bool isLarge;
+  final double valueFontSize;
+  final double labelFontSize;
 
   const _SummaryRow({
     required this.label,
     required this.value,
     required this.valueColor,
-    this.isLarge = false,
+    required this.valueFontSize,
+    this.labelFontSize = 19,
   });
 
   @override
@@ -260,19 +264,22 @@ class _SummaryRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: isLarge ? 20 : 18,
-            fontWeight: FontWeight.w600,
-            color: AppTheme.inkMuted,
+        Flexible(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: labelFontSize,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.inkMuted,
+            ),
           ),
         ),
+        const SizedBox(width: 12),
         Text(
           value,
           style: TextStyle(
-            fontSize: isLarge ? 28 : 22,
-            fontWeight: FontWeight.w700,
+            fontSize: valueFontSize,
+            fontWeight: FontWeight.w800,
             color: valueColor,
             fontFeatures: AppTheme.tabularFigures,
           ),

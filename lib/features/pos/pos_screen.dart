@@ -15,10 +15,12 @@ import 'widgets/order_panel.dart';
 
 class PosScreen extends ConsumerWidget {
   final VoidCallback? onOpenPastOrders;
+  final VoidCallback? onOpenInventory;
 
   const PosScreen({
     super.key,
     this.onOpenPastOrders,
+    this.onOpenInventory,
   });
 
   @override
@@ -28,6 +30,10 @@ class PosScreen extends ConsumerWidget {
     final meals = ref.watch(menuProvider);
     final inventory = ref.watch(inventoryProvider);
     final posController = ref.read(posControllerProvider.notifier);
+
+    final lowStockCount = inventory
+        .where((i) => i.isLowStock || i.isOutOfStock)
+        .length;
 
     final filteredMeals = posState.selectedCategory == null
         ? meals
@@ -69,7 +75,58 @@ class PosScreen extends ConsumerWidget {
           final mealBrowser = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Category Filter Row
+              // Calm Low-Stock Banner
+              if (lowStockCount > 0)
+                Material(
+                  color: AppTheme.warningLight,
+                  child: InkWell(
+                    onTap: onOpenInventory,
+                    child: Container(
+                      constraints: const BoxConstraints(
+                        minHeight: AppTheme.minTouchTarget,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppTheme.spacingMd,
+                        vertical: 12,
+                      ),
+                      decoration: const BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: AppTheme.warning,
+                            width: AppTheme.borderWidth,
+                          ),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.inventory_2_outlined,
+                            color: AppTheme.warning,
+                            size: 24,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              strings.lowStockBannerText(lowStockCount),
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.warning,
+                              ),
+                            ),
+                          ),
+                          const Icon(
+                            Icons.chevron_right,
+                            color: AppTheme.warning,
+                            size: 26,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+              // Text-Only Category Filter Row
               _CategoryFilterBar(
                 selectedCategory: posState.selectedCategory,
                 allLabel: strings.allCategory,
@@ -85,7 +142,7 @@ class PosScreen extends ConsumerWidget {
                     crossAxisCount: crossAxisCount,
                     mainAxisSpacing: AppTheme.spacingSm,
                     crossAxisSpacing: AppTheme.spacingSm,
-                    childAspectRatio: 0.88,
+                    childAspectRatio: 0.78,
                   ),
                   itemCount: filteredMeals.length,
                   itemBuilder: (context, index) {
@@ -287,7 +344,6 @@ class _CategoryFilterBar extends StatelessWidget {
               const SizedBox(width: AppTheme.spacingXs),
               _FilterChipButton(
                 label: category.label,
-                icon: category.icon,
                 isSelected: selectedCategory == category,
                 onTap: () => onSelect(category),
               ),
@@ -301,13 +357,11 @@ class _CategoryFilterBar extends StatelessWidget {
 
 class _FilterChipButton extends StatelessWidget {
   final String label;
-  final IconData? icon;
   final bool isSelected;
   final VoidCallback onTap;
 
   const _FilterChipButton({
     required this.label,
-    this.icon,
     required this.isSelected,
     required this.onTap,
   });
@@ -328,27 +382,15 @@ class _FilterChipButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         child: Container(
           constraints: const BoxConstraints(minHeight: AppTheme.minTouchTarget),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(
-                  icon,
-                  size: 22,
-                  color: isSelected ? Colors.white : AppTheme.ink,
-                ),
-                const SizedBox(width: 8),
-              ],
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: isSelected ? Colors.white : AppTheme.ink,
-                ),
-              ),
-            ],
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: isSelected ? Colors.white : AppTheme.ink,
+            ),
           ),
         ),
       ),
@@ -384,30 +426,30 @@ class _PhoneBottomOrderBar extends ConsumerWidget {
           ),
         ),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            flex: 3,
-            child: LabeledActionButton(
-              label:
-                  '${strings.viewOrder} ($itemCount) • ${formatPeso(totalAmount)}',
-              icon: Icons.receipt_long_outlined,
-              variant: ActionButtonVariant.outlined,
-              minHeight: AppTheme.primaryButtonHeight,
-              onPressed: onViewOrder,
-            ),
+          LabeledActionButton(
+            label:
+                '${strings.viewOrder} (${strings.itemsCount(itemCount)}) ${formatPeso(totalAmount)}',
+            icon: Icons.receipt_long_outlined,
+            variant: ActionButtonVariant.outlined,
+            minHeight: AppTheme.minTouchTarget,
+            expand: true,
+            onPressed: onViewOrder,
           ),
-          const SizedBox(width: AppTheme.spacingXs),
-          Expanded(
-            flex: 2,
-            child: LabeledActionButton(
+          if (onCompleteOrder != null) ...[
+            const SizedBox(height: AppTheme.spacingXs),
+            LabeledActionButton(
               label: strings.completeOrder,
               icon: Icons.check_circle_outline,
               variant: ActionButtonVariant.success,
               minHeight: AppTheme.primaryButtonHeight,
+              expand: true,
               onPressed: onCompleteOrder,
             ),
-          ),
+          ],
         ],
       ),
     );

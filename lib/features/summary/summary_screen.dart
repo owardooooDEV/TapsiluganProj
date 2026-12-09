@@ -39,14 +39,9 @@ class SummaryScreen extends ConsumerWidget {
         todayOrders.fold<double>(0, (sum, o) => sum + o.totalCost);
     final double todayProfit = todaySales - todayCost;
 
-    // Last 7 days (oldest to newest) for simple bar view.
+    // Last 7 days (newest to oldest) for readable daily breakdown.
     final last7Days = List.generate(7, (i) {
-      return todayKey.subtract(Duration(days: 6 - i));
-    });
-    final max7DaySales = last7Days.fold<double>(1, (maxVal, day) {
-      final daySales = (byDay[day] ?? const [])
-          .fold<double>(0, (sum, o) => sum + o.totalAmount);
-      return daySales > maxVal ? daySales : maxVal;
+      return todayKey.subtract(Duration(days: i));
     });
 
     final sortedDays = byDay.keys.toList()..sort((a, b) => b.compareTo(a));
@@ -86,8 +81,11 @@ class SummaryScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       strings.todaysSummaryTitle,
@@ -96,9 +94,9 @@ class SummaryScreen extends ConsumerWidget {
                     Text(
                       strings.ordersCountLabel(todayOrders.length),
                       style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.inkMuted,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.ink,
                       ),
                     ),
                   ],
@@ -140,14 +138,13 @@ class SummaryScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AppTheme.spacingLg),
 
-          // Simple 7-day readable bar list
+          // Last 7 Days List (plain text rows)
           Text(
             strings.last7DaysTitle,
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: AppTheme.spacingSm),
           Container(
-            padding: const EdgeInsets.all(AppTheme.spacingMd),
             decoration: BoxDecoration(
               color: AppTheme.surface,
               borderRadius: BorderRadius.circular(AppTheme.radiusMd),
@@ -155,21 +152,28 @@ class SummaryScreen extends ConsumerWidget {
             ),
             child: Column(
               children: [
-                for (final day in last7Days) ...[
-                  _SimpleSalesBarRow(
-                    dayLabel: formatDayLabel(day, now, strings),
-                    sales: (byDay[day] ?? const [])
-                        .fold<double>(0, (sum, o) => sum + o.totalAmount),
-                    maxSales: max7DaySales,
+                for (int i = 0; i < last7Days.length; i++) ...[
+                  if (i > 0) const Divider(),
+                  _SevenDayRow(
+                    dayLabel: formatDayLabel(last7Days[i], now, strings),
+                    orders: byDay[last7Days[i]] ?? const [],
+                    strings: strings,
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              OrderHistoryScreen(initialDay: last7Days[i]),
+                        ),
+                      );
+                    },
                   ),
-                  if (day != last7Days.last) const SizedBox(height: 10),
                 ],
               ],
             ),
           ),
           const SizedBox(height: AppTheme.spacingLg),
 
-          // Past Days List (Plain language, tap to view orders)
+          // Past Days List (Tap to view orders)
           Text(
             strings.pastDaysTitle,
             style: Theme.of(context).textTheme.titleLarge,
@@ -226,7 +230,7 @@ class _MetricRow extends StatelessWidget {
           value,
           style: TextStyle(
             fontSize: isHighlight ? 30 : 22,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
             color: color,
             fontFeatures: AppTheme.tabularFigures,
           ),
@@ -236,58 +240,44 @@ class _MetricRow extends StatelessWidget {
   }
 }
 
-class _SimpleSalesBarRow extends StatelessWidget {
+class _SevenDayRow extends StatelessWidget {
   final String dayLabel;
-  final double sales;
-  final double maxSales;
+  final List<CompletedOrder> orders;
+  final AppStrings strings;
+  final VoidCallback onTap;
 
-  const _SimpleSalesBarRow({
+  const _SevenDayRow({
     required this.dayLabel,
-    required this.sales,
-    required this.maxSales,
+    required this.orders,
+    required this.strings,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final ratio = maxSales > 0 ? (sales / maxSales).clamp(0.0, 1.0) : 0.0;
+    final sales = orders.fold<double>(0, (sum, o) => sum + o.totalAmount);
+    final cost = orders.fold<double>(0, (sum, o) => sum + o.totalCost);
+    final profit = sales - cost;
 
-    return Row(
-      children: [
-        SizedBox(
-          width: 96,
-          child: Text(
-            dayLabel,
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-            ),
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: AppTheme.minTouchTarget),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTheme.spacingMd,
+          vertical: 14,
+        ),
+        alignment: Alignment.centerLeft,
+        child: Text(
+          '$dayLabel · ${strings.ordersCountLabel(orders.length)} · ${strings.salesLabel} ${formatPeso(sales)} · ${strings.profitLabel} ${formatPeso(profit)}',
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: AppTheme.ink,
+            fontFeatures: AppTheme.tabularFigures,
           ),
         ),
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: ratio,
-              minHeight: 18,
-              backgroundColor: AppTheme.surfaceMuted,
-              color: AppTheme.primary,
-            ),
-          ),
-        ),
-        const SizedBox(width: 12),
-        SizedBox(
-          width: 80,
-          child: Text(
-            formatPeso(sales),
-            textAlign: TextAlign.right,
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-              fontFeatures: AppTheme.tabularFigures,
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -329,10 +319,10 @@ class _PastDayCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${strings.salesLabel}: ${formatPeso(sales)} • ${strings.profitLabel}: ${formatPeso(profit)}',
+                      '${strings.salesLabel}: ${formatPeso(sales)} · ${strings.profitLabel}: ${formatPeso(profit)}',
                       style: const TextStyle(
                         fontSize: 17,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                         color: AppTheme.success,
                         fontFeatures: AppTheme.tabularFigures,
                       ),

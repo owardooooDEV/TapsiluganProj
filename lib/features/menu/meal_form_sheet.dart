@@ -1,14 +1,17 @@
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/confirm_dialog.dart';
 import '../../core/widgets/feedback_banner.dart';
 import '../../core/widgets/labeled_action_button.dart';
+import '../../core/widgets/meal_photo_widget.dart';
 import '../../data/models/inventory_item.dart';
 import '../../data/models/meal.dart';
 import '../../data/repositories/repository_providers.dart';
 
-/// Bundled meal photo presets so owners can attach a photo with 1 tap.
+/// Bundled meal photo presets so owners can attach a photo quickly.
 const List<String> availableMealPhotos = [
   'assets/images/meals/tapsilog.jpg',
   'assets/images/meals/longsilog.jpg',
@@ -19,13 +22,23 @@ const List<String> availableMealPhotos = [
   'assets/images/meals/kape.jpg',
 ];
 
+class MealFormResult {
+  final Meal? savedMeal;
+  final bool deleted;
+
+  const MealFormResult({this.savedMeal, this.deleted = false});
+}
+
 class MealFormSheet extends ConsumerStatefulWidget {
   final Meal? existingMeal;
 
   const MealFormSheet({super.key, this.existingMeal});
 
-  static Future<Meal?> show(BuildContext context, {Meal? existingMeal}) {
-    return showModalBottomSheet<Meal>(
+  static Future<MealFormResult?> show(
+    BuildContext context, {
+    Meal? existingMeal,
+  }) {
+    return showModalBottomSheet<MealFormResult>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppTheme.surface,
@@ -49,6 +62,7 @@ class _MealFormSheetState extends ConsumerState<MealFormSheet> {
   late MealCategory _category;
   String? _photoPath;
   late List<MealIngredient> _ingredients;
+  final ImagePicker _picker = ImagePicker();
 
   @override
   void initState() {
@@ -68,6 +82,21 @@ class _MealFormSheetState extends ConsumerState<MealFormSheet> {
     _nameController.dispose();
     _priceController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
+    try {
+      final XFile? file = await _picker.pickImage(
+        source: source,
+        maxWidth: 1024,
+        imageQuality: 85,
+      );
+      if (file != null && mounted) {
+        setState(() => _photoPath = file.path);
+      }
+    } catch (_) {
+      // Ignore if camera/gallery is unavailable on current platform.
+    }
   }
 
   @override
@@ -171,8 +200,8 @@ class _MealFormSheetState extends ConsumerState<MealFormSheet> {
                     ChoiceChip(
                       label: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 8,
+                          horizontal: 8,
+                          vertical: 10,
                         ),
                         child: Text(
                           cat.label,
@@ -199,12 +228,31 @@ class _MealFormSheetState extends ConsumerState<MealFormSheet> {
               ),
               const SizedBox(height: AppTheme.spacingMd),
 
-              // Optional Photo Selector
+              // Photo Picker (Gallery, Camera, or Presets)
               Text(
                 strings.mealPhotoLabel,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
+              Wrap(
+                spacing: AppTheme.spacingXs,
+                runSpacing: AppTheme.spacingXs,
+                children: [
+                  LabeledActionButton(
+                    label: strings.pickGalleryButton,
+                    icon: Icons.photo_library_outlined,
+                    variant: ActionButtonVariant.outlined,
+                    onPressed: () => _pickImage(ImageSource.gallery),
+                  ),
+                  LabeledActionButton(
+                    label: strings.pickCameraButton,
+                    icon: Icons.camera_alt_outlined,
+                    variant: ActionButtonVariant.outlined,
+                    onPressed: () => _pickImage(ImageSource.camera),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -214,6 +262,15 @@ class _MealFormSheetState extends ConsumerState<MealFormSheet> {
                       isSelected: _photoPath == null,
                       onTap: () => setState(() => _photoPath = null),
                     ),
+                    if (_photoPath != null &&
+                        !availableMealPhotos.contains(_photoPath)) ...[
+                      const SizedBox(width: AppTheme.spacingXs),
+                      _PhotoChoiceTile(
+                        imagePath: _photoPath,
+                        isSelected: true,
+                        onTap: () {},
+                      ),
+                    ],
                     for (final path in availableMealPhotos) ...[
                       const SizedBox(width: AppTheme.spacingXs),
                       _PhotoChoiceTile(
@@ -228,13 +285,15 @@ class _MealFormSheetState extends ConsumerState<MealFormSheet> {
               const SizedBox(height: AppTheme.spacingMd),
 
               // Linked Ingredients
-              Row(
+              Wrap(
+                spacing: AppTheme.spacingXs,
+                runSpacing: AppTheme.spacingXs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
                 children: [
-                  Expanded(
-                    child: Text(
-                      strings.linkedIngredientsLabel,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
+                  Text(
+                    strings.linkedIngredientsLabel,
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                   LabeledActionButton(
                     label: strings.addIngredientButton,
@@ -289,6 +348,49 @@ class _MealFormSheetState extends ConsumerState<MealFormSheet> {
                 expand: true,
                 onPressed: () => _submit(strings),
               ),
+
+              // Separated Delete Meal Button (only in Edit mode)
+              if (isEditing) ...[
+                const SizedBox(height: AppTheme.spacingLg),
+                const Divider(),
+                const SizedBox(height: AppTheme.spacingMd),
+                OutlinedButton(
+                  onPressed: () async {
+                    final confirmed = await showConfirmDialog(
+                      context: context,
+                      title: strings.removeMealConfirmTitle(
+                        widget.existingMeal!.name,
+                      ),
+                      message: strings.removeMealConfirmBody,
+                      yesLabel: strings.yesButton,
+                      noLabel: strings.noButton,
+                    );
+                    if (confirmed && context.mounted) {
+                      Navigator.of(context).pop(
+                        const MealFormResult(deleted: true),
+                      );
+                    }
+                  },
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(
+                      double.infinity,
+                      AppTheme.minTouchTarget,
+                    ),
+                    foregroundColor: AppTheme.danger,
+                    side: const BorderSide(
+                      color: AppTheme.danger,
+                      width: AppTheme.borderWidth,
+                    ),
+                  ),
+                  child: Text(
+                    strings.deleteMealButton,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -368,7 +470,7 @@ class _MealFormSheetState extends ConsumerState<MealFormSheet> {
       isManuallyOutOfStock: existing?.isManuallyOutOfStock ?? false,
       ingredients: _ingredients,
     );
-    Navigator.of(context).pop(meal);
+    Navigator.of(context).pop(MealFormResult(savedMeal: meal));
   }
 }
 
@@ -403,10 +505,9 @@ class _PhotoChoiceTile extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: imagePath != null
-            ? Image.asset(
-                imagePath!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const Icon(
+            ? MealPhotoWidget(
+                path: imagePath!,
+                fallback: const Icon(
                   Icons.restaurant_outlined,
                   size: 32,
                   color: AppTheme.inkMuted,
@@ -419,7 +520,7 @@ class _PhotoChoiceTile extends StatelessWidget {
                     label ?? '',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                      fontSize: 15,
+                      fontSize: 16,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -470,19 +571,19 @@ class _IngredientRow extends StatelessWidget {
           OutlinedButton(
             onPressed: () => onChangeQty(-1),
             style: OutlinedButton.styleFrom(
-              minimumSize: const Size(52, 52),
+              minimumSize: const Size(56, 56),
               padding: EdgeInsets.zero,
             ),
-            child: const Icon(Icons.remove, size: 24),
+            child: const Icon(Icons.remove, size: 26),
           ),
           const SizedBox(width: 8),
           OutlinedButton(
             onPressed: () => onChangeQty(1),
             style: OutlinedButton.styleFrom(
-              minimumSize: const Size(52, 52),
+              minimumSize: const Size(56, 56),
               padding: EdgeInsets.zero,
             ),
-            child: const Icon(Icons.add, size: 24),
+            child: const Icon(Icons.add, size: 26),
           ),
         ],
       ),

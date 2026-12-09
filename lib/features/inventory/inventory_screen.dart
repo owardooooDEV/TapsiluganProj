@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/confirm_dialog.dart';
 import '../../core/widgets/currency_formatter.dart';
 import '../../core/widgets/feedback_banner.dart';
 import '../../core/widgets/labeled_action_button.dart';
@@ -39,15 +38,17 @@ class InventoryScreen extends ConsumerWidget {
               icon: Icons.add,
               variant: ActionButtonVariant.primary,
               onPressed: () async {
-                final created = await InventoryItemFormSheet.show(context);
-                if (created != null) {
-                  await ref.read(inventoryProvider.notifier).addItem(created);
+                final result = await InventoryItemFormSheet.show(context);
+                if (result?.savedItem != null) {
+                  await ref
+                      .read(inventoryProvider.notifier)
+                      .addItem(result!.savedItem!);
                   if (!context.mounted) return;
                   showAppFeedback(
                     context,
                     strings.stockUpdatedFeedback(
-                      created.name,
-                      created.formattedQuantity,
+                      result.savedItem!.name,
+                      result.savedItem!.formattedQuantity,
                     ),
                     isSuccess: true,
                   );
@@ -143,34 +144,27 @@ class InventoryScreen extends ConsumerWidget {
           );
         }
       },
-      onEdit: () async {
-        final edited = await InventoryItemFormSheet.show(
+      onTapCard: () async {
+        final result = await InventoryItemFormSheet.show(
           context,
           existingItem: item,
         );
-        if (edited != null) {
-          await ref.read(inventoryProvider.notifier).updateItem(edited);
+        if (result == null) return;
+        if (result.deleted) {
+          await ref.read(inventoryProvider.notifier).deleteItem(item.id);
+        } else if (result.savedItem != null) {
+          await ref
+              .read(inventoryProvider.notifier)
+              .updateItem(result.savedItem!);
           if (!context.mounted) return;
           showAppFeedback(
             context,
             strings.stockUpdatedFeedback(
-              edited.name,
-              edited.formattedQuantity,
+              result.savedItem!.name,
+              result.savedItem!.formattedQuantity,
             ),
             isSuccess: true,
           );
-        }
-      },
-      onDelete: () async {
-        final confirmed = await showConfirmDialog(
-          context: context,
-          title: strings.removeItemConfirmTitle(item.name),
-          message: strings.removeItemConfirmBody,
-          yesLabel: strings.yesButton,
-          noLabel: strings.noButton,
-        );
-        if (confirmed) {
-          await ref.read(inventoryProvider.notifier).deleteItem(item.id);
         }
       },
     );
@@ -181,15 +175,13 @@ class _InventoryCard extends StatelessWidget {
   final InventoryItem item;
   final AppStrings strings;
   final ValueChanged<bool> onAdjust;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final VoidCallback onTapCard;
 
   const _InventoryCard({
     required this.item,
     required this.strings,
     required this.onAdjust,
-    required this.onEdit,
-    required this.onDelete,
+    required this.onTapCard,
   });
 
   @override
@@ -200,104 +192,98 @@ class _InventoryCard extends StatelessWidget {
             ? AppTheme.warning
             : AppTheme.border;
 
-    return Container(
-      padding: const EdgeInsets.all(AppTheme.spacingMd),
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
+    return Material(
+      color: AppTheme.surface,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-        border: Border.all(
+        side: BorderSide(
           color: borderColor,
           width: (item.isOutOfStock || item.isLowStock) ? 2 : 1.5,
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
+      child: InkWell(
+        onTap: onTapCard,
+        borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+        child: Padding(
+          padding: const EdgeInsets.all(AppTheme.spacingMd),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.name,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      item.formattedQuantity,
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: item.isOutOfStock
-                            ? AppTheme.danger
-                            : item.isLowStock
-                                ? AppTheme.warning
-                                : AppTheme.success,
-                        fontFeatures: AppTheme.tabularFigures,
-                      ),
-                    ),
-                    if (item.costPerUnit != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        'Cost: ${formatPeso(item.costPerUnit!)} / ${item.unit.label}',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          color: AppTheme.inkMuted,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.name,
+                          style: Theme.of(context).textTheme.titleLarge,
                         ),
-                      ),
-                    ],
-                  ],
-                ),
+                        const SizedBox(height: 4),
+                        Text(
+                          item.formattedQuantity,
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            color: item.isOutOfStock
+                                ? AppTheme.danger
+                                : item.isLowStock
+                                    ? AppTheme.warning
+                                    : AppTheme.success,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
+                        ),
+                        if (item.costPerUnit != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'Cost: ${formatPeso(item.costPerUnit!)} / ${item.unit.label}',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              color: AppTheme.inkMuted,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (item.isOutOfStock)
+                    _StatusBadge(
+                      label: strings.outOfStockBadge,
+                      bg: AppTheme.dangerLight,
+                      fg: AppTheme.danger,
+                    )
+                  else if (item.isLowStock)
+                    _StatusBadge(
+                      label: strings.lowStockBadge,
+                      bg: AppTheme.warningLight,
+                      fg: AppTheme.warning,
+                    ),
+                ],
               ),
-              if (item.isOutOfStock)
-                _StatusBadge(
-                  label: strings.outOfStockBadge,
-                  bg: AppTheme.dangerLight,
-                  fg: AppTheme.danger,
-                )
-              else if (item.isLowStock)
-                _StatusBadge(
-                  label: strings.lowStockBadge,
-                  bg: AppTheme.warningLight,
-                  fg: AppTheme.warning,
-                ),
+              const SizedBox(height: AppTheme.spacingMd),
+              Wrap(
+                spacing: AppTheme.spacingMd, // >= 16dp spacing
+                runSpacing: AppTheme.spacingSm,
+                children: [
+                  LabeledActionButton(
+                    label: strings.addStockButton,
+                    icon: Icons.add,
+                    variant: ActionButtonVariant.success,
+                    onPressed: () => onAdjust(true),
+                  ),
+                  LabeledActionButton(
+                    label: strings.reduceStockButton,
+                    icon: Icons.remove,
+                    variant: ActionButtonVariant.outlined,
+                    onPressed: item.quantity <= 0 ? null : () => onAdjust(false),
+                  ),
+                ],
+              ),
             ],
           ),
-          const SizedBox(height: AppTheme.spacingSm),
-          Wrap(
-            spacing: AppTheme.spacingXs,
-            runSpacing: AppTheme.spacingXs,
-            children: [
-              LabeledActionButton(
-                label: strings.addStockButton,
-                icon: Icons.add,
-                variant: ActionButtonVariant.success,
-                onPressed: () => onAdjust(true),
-              ),
-              LabeledActionButton(
-                label: strings.reduceStockButton,
-                icon: Icons.remove,
-                variant: ActionButtonVariant.outlined,
-                onPressed: item.quantity <= 0 ? null : () => onAdjust(false),
-              ),
-              LabeledActionButton(
-                label: strings.editButton,
-                icon: Icons.edit_outlined,
-                variant: ActionButtonVariant.outlined,
-                onPressed: onEdit,
-              ),
-              LabeledActionButton(
-                label: strings.deleteButton,
-                icon: Icons.delete_outline,
-                variant: ActionButtonVariant.outlined,
-                onPressed: onDelete,
-              ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -317,17 +303,17 @@ class _StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-        border: Border.all(color: fg),
+        border: Border.all(color: fg, width: 1.5),
       ),
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
+          fontSize: 17,
+          fontWeight: FontWeight.w800,
           color: fg,
         ),
       ),

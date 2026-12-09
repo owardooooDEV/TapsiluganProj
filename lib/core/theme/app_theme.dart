@@ -5,7 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 ///
 /// Aesthetic: Warm printed receipt / ledger book.
 /// High contrast (WCAG AA/AAA), flat surfaces with crisp borders,
-/// large touch targets (>= 56dp), and Atkinson Hyperlegible typography.
+/// large touch targets (>= 56dp), and Nunito Sans typography (unslashed zeros).
 class AppTheme {
   AppTheme._();
 
@@ -20,11 +20,11 @@ class AppTheme {
   static const Color primaryDark = Color(0xFF7D1F20);
   static const Color primaryLight = Color(0xFFFCECEC);
 
-  static const Color secondary = Color(0xFF4A3525); // Espresso / tocino brown
+  static const Color secondary = Color(0xFF4A3525); // Espresso brown
   static const Color secondaryLight = Color(0xFFEFE9E4);
 
   static const Color ink = Color(0xFF1C1917); // High-contrast charcoal ink
-  static const Color inkMuted = Color(0xFF57534E); // Secondary readable text
+  static const Color inkMuted = Color(0xFF44403C); // Dark gray (>= 9:1 AA/AAA)
 
   static const Color border = Color(0xFFD6CFC2); // Ledger rule
   static const Color borderStrong = Color(0xFFA89F91);
@@ -37,6 +37,12 @@ class AppTheme {
 
   static const Color danger = Color(0xFFB91C1C); // Clear alert red
   static const Color dangerLight = Color(0xFFFEE2E2);
+
+  // Category flat tile backgrounds (for photo-less meal cards)
+  static const Color silogTileBg = Color(0xFFEADBC8); // Warm tan
+  static const Color ulamTileBg = Color(0xFFE8C5BE); // Soft brick
+  static const Color drinksTileBg = Color(0xFFC8DFE0); // Muted teal
+  static const Color extrasTileBg = Color(0xFFE6DEC8); // Sand
 
   // ---------------------------------------------------------------------------
   // Spacing & Sizing
@@ -56,7 +62,7 @@ class AppTheme {
   static const double borderWidth = 1.5;
 
   // ---------------------------------------------------------------------------
-  // Tabular figures helper for aligned ₱ prices
+  // Tabular figures helper for aligned ₱ prices (uses main font, no slash 0)
   // ---------------------------------------------------------------------------
   static const List<FontFeature> tabularFigures = [
     FontFeature.tabularFigures(),
@@ -66,22 +72,22 @@ class AppTheme {
   // Material 3 ThemeData
   // ---------------------------------------------------------------------------
   static ThemeData light() {
-    final fontFamily = GoogleFonts.atkinsonHyperlegible().fontFamily;
+    final fontFamily = GoogleFonts.nunitoSans().fontFamily;
 
     final textTheme = TextTheme(
       headlineMedium: TextStyle(
         fontFamily: fontFamily,
         fontSize: 30,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w800,
         color: ink,
         height: 1.2,
       ),
       headlineSmall: TextStyle(
         fontFamily: fontFamily,
-        fontSize: 26,
-        fontWeight: FontWeight.w700,
+        fontSize: 28,
+        fontWeight: FontWeight.w800,
         color: ink,
-        height: 1.25,
+        height: 1.2,
       ),
       titleLarge: TextStyle(
         fontFamily: fontFamily,
@@ -143,6 +149,7 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: fontFamily,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: background,
       textTheme: textTheme,
@@ -152,7 +159,8 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: textTheme.titleLarge,
+        toolbarHeight: 68,
+        titleTextStyle: textTheme.headlineSmall,
         shape: const Border(
           bottom: BorderSide(color: border, width: borderWidth),
         ),
@@ -174,22 +182,22 @@ class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: surface,
         elevation: 0,
-        height: 80,
-        indicatorColor: primaryLight,
+        height: 84,
+        indicatorColor: primary,
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final isSelected = states.contains(WidgetState.selected);
           return IconThemeData(
-            size: 28,
-            color: isSelected ? primary : inkMuted,
+            size: 30,
+            color: isSelected ? Colors.white : inkMuted,
           );
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final isSelected = states.contains(WidgetState.selected);
           return TextStyle(
-            fontFamily: textTheme.labelLarge?.fontFamily,
+            fontFamily: fontFamily,
             fontSize: 16,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
             color: isSelected ? primary : inkMuted,
           );
         }),
@@ -230,17 +238,6 @@ class AppTheme {
         ),
         titleTextStyle: textTheme.titleLarge,
         contentTextStyle: textTheme.bodyLarge,
-      ),
-      snackBarTheme: SnackBarThemeData(
-        backgroundColor: secondary,
-        contentTextStyle: textTheme.bodyLarge?.copyWith(
-          color: Colors.white,
-          fontWeight: FontWeight.w600,
-        ),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radiusMd),
-        ),
       ),
     );
   }

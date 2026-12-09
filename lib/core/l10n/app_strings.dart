@@ -1,211 +1,145 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Supported display languages.
-/// Change [defaultLanguage] below to switch the app's default language.
-enum AppLanguage { english, taglish }
+final appStringsProvider = Provider<AppStrings>((ref) => const AppStrings());
 
-const AppLanguage defaultLanguage = AppLanguage.english;
-
-class LanguageNotifier extends Notifier<AppLanguage> {
-  @override
-  AppLanguage build() => defaultLanguage;
-
-  void setLanguage(AppLanguage lang) => state = lang;
-
-  void toggle() {
-    state = state == AppLanguage.english
-        ? AppLanguage.taglish
-        : AppLanguage.english;
-  }
-}
-
-final languageProvider = NotifierProvider<LanguageNotifier, AppLanguage>(
-  LanguageNotifier.new,
-);
-
-final appStringsProvider = Provider<AppStrings>((ref) {
-  final lang = ref.watch(languageProvider);
-  return AppStrings(lang);
-});
-
-/// Plain, everyday words for elderly and non-technical users.
-/// Every label is centralized here so text can be adjusted in one place.
+/// Plain, everyday English labels for elderly and non-technical users.
+/// Every label is centralized here for easy maintenance.
 class AppStrings {
-  final AppLanguage language;
-
-  const AppStrings(this.language);
-
-  bool get _isTaglish => language == AppLanguage.taglish;
+  const AppStrings();
 
   // Navigation Tabs (max 4)
-  String get tabOrders => _isTaglish ? 'Order' : 'Orders';
+  String get tabOrders => 'Orders';
   String get tabMenu => 'Menu';
-  String get tabInventory => _isTaglish ? 'Stock' : 'Inventory';
-  String get tabSummary => _isTaglish ? 'Kita' : 'Summary';
+  String get tabInventory => 'Inventory';
+  String get tabSummary => 'Summary';
 
   // Common Actions
-  String get yesButton => _isTaglish ? 'Oo' : 'Yes';
-  String get noButton => _isTaglish ? 'Hindi' : 'No';
-  String get cancelButton => _isTaglish ? 'Kanselahin' : 'Cancel';
-  String get closeButton => _isTaglish ? 'Isara' : 'Close';
-  String get saveButton => _isTaglish ? 'I-save' : 'Save';
-  String get editButton => _isTaglish ? 'Palitan' : 'Edit';
-  String get deleteButton => _isTaglish ? 'Tanggalin' : 'Delete';
-  String get addButton => _isTaglish ? 'Idagdag' : 'Add';
+  String get yesButton => 'Yes';
+  String get noButton => 'No';
+  String get cancelButton => 'Cancel';
+  String get closeButton => 'Close';
+  String get saveButton => 'Save';
+  String get confirmButton => 'Confirm';
+  String get editButton => 'Edit';
+  String get deleteButton => 'Delete';
+  String get addButton => 'Add';
+  String get removeButton => 'Remove';
 
   // POS Screen
-  String get posTitle => _isTaglish ? 'Kumuha ng Order' : 'Take Order';
-  String get pastOrdersButton =>
-      _isTaglish ? 'Mga Natapos' : 'Past Orders';
-  String get allCategory => _isTaglish ? 'Lahat' : 'All';
-  String get currentOrderTitle =>
-      _isTaglish ? 'Kasalukuyang Order' : 'Current Order';
-  String get emptyOrderTitle =>
-      _isTaglish ? 'Wala pang laman ang order.' : 'No items in order yet.';
-  String get emptyOrderHint => _isTaglish
-      ? 'Pindutin ang pagkain sa kaliwa para idagdag.'
-      : 'Tap a meal to add it to the order.';
-  String get outOfStockBadge => _isTaglish ? 'Ubos na' : 'Out of Stock';
-  String get clearOrder => _isTaglish ? 'Burahin Lahat' : 'Clear Order';
-  String get completeOrder => _isTaglish ? 'Tapos na' : 'Complete Order';
-  String get viewOrder => _isTaglish ? 'Tingnan ang Order' : 'View Order';
+  String get posTitle => 'Take Order';
+  String get pastOrdersButton => 'Past Orders';
+  String get allCategory => 'All';
+  String get currentOrderTitle => 'Current Order';
+  String get emptyOrderMessage => 'No items yet. Tap a meal to add it.';
+  String get outOfStockBadge => 'Sold out';
+  String get clearOrder => 'Clear Order';
+  String get completeOrder => 'Complete Order';
+  String get viewOrder => 'View Order';
   String get totalLabel => 'Total';
-  String get subtotalLabel => 'Subtotal';
   String itemsCount(int count) =>
       count == 1 ? '1 item' : '$count items';
 
-  String addedMealFeedback(String mealName) =>
-      _isTaglish ? 'Nadagdag: 1 $mealName' : 'Added 1 $mealName';
-  String cannotAddOutOfStock(String mealName) => _isTaglish
-      ? 'Ubos na ang $mealName.'
-      : '$mealName is out of stock.';
-  String notEnoughStockFeedback(String mealName) => _isTaglish
-      ? 'Kulang na ang stock para sa isa pang $mealName.'
-      : 'Not enough ingredients left for another $mealName.';
-  String get clearOrderConfirmTitle =>
-      _isTaglish ? 'Burahin ang buong order?' : 'Clear the whole order?';
-  String get clearOrderConfirmBody => _isTaglish
-      ? 'Mawawala lahat ng nakalista sa order na ito.'
-      : 'All items in this current order will be removed.';
+  String lowStockBannerText(int count) => count == 1
+      ? '1 item is low on stock — Tap to view'
+      : '$count items are low on stock — Tap to view';
+
+  String addedMealFeedback(String mealName) => 'Added 1 $mealName';
+  String cannotAddOutOfStock(String mealName) => '$mealName is sold out.';
+  String notEnoughStockFeedback(String mealName) =>
+      'Not enough ingredients left for another $mealName.';
+  String get clearOrderConfirmTitle => 'Clear the whole order?';
+  String get clearOrderConfirmBody =>
+      'All items in this current order will be removed.';
 
   // Payment / Change Calculator Sheet
-  String get paymentSheetTitle =>
-      _isTaglish ? 'Bayad at Sukli' : 'Payment & Change';
-  String get amountDueLabel => _isTaglish ? 'Babayaran' : 'Amount Due';
-  String get amountReceivedLabel =>
-      _isTaglish ? 'Binayad na Pera' : 'Amount Received';
-  String get changeLabel => _isTaglish ? 'Sukli' : 'Change';
-  String get exactAmountButton => _isTaglish ? 'Sakto' : 'Exact Amount';
-  String get clearAmountButton => _isTaglish ? 'Bura' : 'Clear';
-  String get backspaceButton => _isTaglish ? 'Bawas' : 'Back';
-  String get confirmAndSaveOrder =>
-      _isTaglish ? 'I-save ang Order' : 'Confirm & Save';
-  String get insufficientCashHint => _isTaglish
-      ? 'Kulang pa ang bayad'
-      : 'Amount received is less than total';
+  String get paymentSheetTitle => 'Payment & Change';
+  String get amountDueLabel => 'Amount Due';
+  String get amountReceivedLabel => 'Amount Received';
+  String get changeLabel => 'Change';
+  String get exactAmountButton => 'Exact Amount';
+  String get clearAmountButton => 'Clear';
+  String get backspaceButton => 'Back';
+  String get confirmAndSaveOrder => 'Confirm & Save';
+  String get insufficientCashHint => 'Amount received is less than total';
 
-  String orderCompletedTitle(String totalFormatted) => _isTaglish
-      ? 'Nai-save ang order! Total: $totalFormatted'
-      : 'Order saved! Total: $totalFormatted';
+  String orderCompletedTitle(String totalFormatted) =>
+      'Order saved! Total: $totalFormatted';
   String orderCompletedWithChange(
     String totalFormatted,
     String changeFormatted,
   ) =>
-      _isTaglish
-          ? 'Tapos na! Total: $totalFormatted • Sukli: $changeFormatted'
-          : 'Done! Total: $totalFormatted • Change: $changeFormatted';
+      'Done! Total: $totalFormatted · Change: $changeFormatted';
 
   // Menu Management
-  String get menuTitle => _isTaglish ? 'Ayusin ang Menu' : 'Menu';
-  String get addMealButton => _isTaglish ? 'Bagong Pagkain' : 'Add Meal';
-  String get editMealTitle => _isTaglish ? 'Palitan ang Pagkain' : 'Edit Meal';
-  String get mealNameLabel => _isTaglish ? 'Pangalan ng Pagkain' : 'Meal Name';
-  String get mealPriceLabel => _isTaglish ? 'Presyo (₱)' : 'Price (₱)';
-  String get mealCategoryLabel => _isTaglish ? 'Kategorya' : 'Category';
-  String get mealPhotoLabel =>
-      _isTaglish ? 'Larawan (Opsyonal)' : 'Photo (Optional)';
-  String get noPhotoOption => _isTaglish ? 'Walang Larawan' : 'No Photo';
-  String get linkedIngredientsLabel =>
-      _isTaglish ? 'Mga Sangkap na Nababawas' : 'Ingredients Used per Order';
-  String get addIngredientButton =>
-      _isTaglish ? 'Magdagdag ng Sangkap' : 'Add Ingredient';
-  String get markOutOfStockLabel =>
-      _isTaglish ? 'Markahan na Ubos na' : 'Mark as Out of Stock';
-  String get availableLabel => _isTaglish ? 'Mayroon pa' : 'Available';
-  String removeMealConfirmTitle(String name) => _isTaglish
-      ? 'Tanggalin ang $name sa menu?'
-      : 'Remove $name from the menu?';
-  String get removeMealConfirmBody => _isTaglish
-      ? 'Hindi na ito makikita sa pagkuha ng order.'
-      : 'It will no longer appear on the Orders screen.';
-  String mealSavedFeedback(String name) =>
-      _isTaglish ? 'Nai-save ang $name' : 'Saved $name';
-  String mealRemovedFeedback(String name) =>
-      _isTaglish ? 'Natanggal ang $name' : 'Removed $name';
-  String get invalidMealInput => _isTaglish
-      ? 'Ilagay ang pangalan at tamang presyo.'
-      : 'Please enter a meal name and valid price.';
+  String get menuTitle => 'Menu';
+  String get addMealButton => 'Add Meal';
+  String get editMealTitle => 'Edit Meal';
+  String get deleteMealButton => 'Delete Meal';
+  String get mealNameLabel => 'Meal Name';
+  String get mealPriceLabel => 'Price (₱)';
+  String get mealCategoryLabel => 'Category';
+  String get mealPhotoLabel => 'Photo (Optional)';
+  String get noPhotoOption => 'No Photo';
+  String get pickGalleryButton => 'Gallery';
+  String get pickCameraButton => 'Camera';
+  String get linkedIngredientsLabel => 'Ingredients Used per Order';
+  String get addIngredientButton => 'Add Ingredient';
+  String get availableLabel => 'Available';
+  String get soldOutLabel => 'Sold out';
+  String removeMealConfirmTitle(String name) =>
+      'Delete $name from the menu?';
+  String get removeMealConfirmBody =>
+      'It will no longer appear on the Orders screen.';
+  String mealSavedFeedback(String name) => 'Saved $name';
+  String mealRemovedFeedback(String name) => 'Deleted $name';
+  String get invalidMealInput => 'Please enter a meal name and valid price.';
 
   // Inventory Tracking
-  String get inventoryTitle => _isTaglish ? 'Imbentaryo / Stock' : 'Inventory';
-  String get addInventoryItemButton =>
-      _isTaglish ? 'Bagong Stock' : 'Add Item';
-  String get addStockButton => _isTaglish ? 'Dagdag' : 'Add Stock';
-  String get reduceStockButton => _isTaglish ? 'Bawas' : 'Reduce';
-  String get lowStockBadge => _isTaglish ? 'Paubos na' : 'Low Stock';
-  String get itemNameLabel => _isTaglish ? 'Pangalan' : 'Item Name';
-  String get unitLabel => _isTaglish ? 'Yunit' : 'Unit';
-  String get currentQtyLabel => _isTaglish ? 'Dami Ngayon' : 'Current Quantity';
-  String get lowStockThresholdLabel =>
-      _isTaglish ? 'Babala kapag bumaba sa' : 'Low-Stock Warning At';
-  String get costPerUnitLabel =>
-      _isTaglish ? 'Puhunan bawat yunit (₱)' : 'Cost per Unit (₱, optional)';
-  String get adjustAmountLabel => _isTaglish ? 'Ilan?' : 'How much?';
-  String get adjustReasonLabel =>
-      _isTaglish ? 'Dahilan (Opsyonal)' : 'Reason (Optional)';
-  String get reasonSpoiled => _isTaglish ? 'Nasira / Panis' : 'Spoiled';
-  String get reasonRestock => _isTaglish ? 'Bagong Bili' : 'Restocked';
-  String get reasonCountFix => _isTaglish ? 'Tamang Bilang' : 'Count Correction';
-  String removeItemConfirmTitle(String name) => _isTaglish
-      ? 'Tanggalin ang $name sa stock?'
-      : 'Delete $name from inventory?';
-  String get removeItemConfirmBody => _isTaglish
-      ? 'Mabubura ang item na ito sa listahan ng stock.'
-      : 'This item will be removed from your inventory list.';
-  String stockUpdatedFeedback(String name, String newQty) => _isTaglish
-      ? 'Na-update ang $name: $newQty'
-      : 'Updated $name: $newQty';
-  String get invalidInventoryInput => _isTaglish
-      ? 'Ilagay ang pangalan at tamang bilang.'
-      : 'Please enter an item name and valid quantity.';
+  String get inventoryTitle => 'Inventory';
+  String get addInventoryItemButton => 'Add Item';
+  String get editInventoryItemTitle => 'Edit Item';
+  String get deleteInventoryItemButton => 'Delete Item';
+  String get addStockButton => 'Add Stock';
+  String get reduceStockButton => 'Reduce';
+  String get lowStockBadge => 'Low Stock';
+  String get itemNameLabel => 'Item Name';
+  String get unitLabel => 'Unit';
+  String get currentQtyLabel => 'Current Quantity';
+  String get lowStockThresholdLabel => 'Low-Stock Warning At';
+  String get costPerUnitLabel => 'Cost per Unit (₱, optional)';
+  String get adjustAmountLabel => 'How much?';
+  String get adjustReasonLabel => 'Reason (Optional)';
+  String get reasonSpoiled => 'Spoiled';
+  String get reasonStaffMeal => 'Used for staff meal';
+  String get reasonOther => 'Other';
+  String removeItemConfirmTitle(String name) =>
+      'Delete $name from inventory?';
+  String get removeItemConfirmBody =>
+      'This item will be removed from your inventory list.';
+  String stockUpdatedFeedback(String name, String newQty) =>
+      'Updated $name: $newQty';
+  String get invalidInventoryInput =>
+      'Please enter an item name and valid quantity.';
 
   // Completed Orders History
-  String get orderHistoryTitle =>
-      _isTaglish ? 'Mga Natapos na Order' : 'Completed Orders';
-  String get todayLabel => _isTaglish ? 'Ngayong Araw' : 'Today';
-  String get yesterdayLabel => _isTaglish ? 'Kahapon' : 'Yesterday';
+  String get orderHistoryTitle => 'Completed Orders';
+  String get todayLabel => 'Today';
+  String get yesterdayLabel => 'Yesterday';
   String ordersCountLabel(int count) =>
       count == 1 ? '1 order' : '$count orders';
-  String get noOrdersYet =>
-      _isTaglish ? 'Wala pang natapos na order.' : 'No completed orders yet.';
-  String get orderDetailsTitle =>
-      _isTaglish ? 'Detalye ng Order' : 'Order Details';
-  String get paidLabel => _isTaglish ? 'Binayad' : 'Paid';
+  String get noOrdersYet => 'No completed orders yet.';
+  String get orderDetailsTitle => 'Order Details';
+  String get paidLabel => 'Paid';
 
   // Daily Profit / Summary
-  String get summaryTitle => _isTaglish ? 'Kita at Buod' : 'Daily Summary';
-  String get todaysSummaryTitle =>
-      _isTaglish ? 'Kita Ngayong Araw' : "Today's Summary";
-  String get salesLabel => _isTaglish ? 'Benta' : 'Sales';
-  String get costLabel => _isTaglish ? 'Puhunan' : 'Ingredient Cost';
-  String get profitLabel => _isTaglish ? 'Tubo / Kita' : 'Profit';
-  String get costFallbackNote => _isTaglish
-      ? 'Paalala: may mga sangkap na walang nakalagay na puhunan.'
-      : 'Note: Some ingredients have no cost set (counted as ₱0).';
-  String get last7DaysTitle =>
-      _isTaglish ? 'Benta sa Nakaraang 7 Araw' : 'Last 7 Days Sales';
-  String get pastDaysTitle =>
-      _isTaglish ? 'Mga Nakaraang Araw' : 'Past Days (Tap to view orders)';
-  String get viewPastOrdersButton =>
-      _isTaglish ? 'Tingnan Lahat ng Order' : 'View All Orders';
+  String get summaryTitle => 'Summary';
+  String get todaysSummaryTitle => "Today's Summary";
+  String get salesLabel => 'Sales';
+  String get costLabel => 'Ingredient Cost';
+  String get profitLabel => 'Profit';
+  String get costFallbackNote =>
+      'Note: Some ingredients have no cost set (counted as ₱0).';
+  String get last7DaysTitle => 'Last 7 Days';
+  String get pastDaysTitle => 'Past Days (Tap to view orders)';
+  String get viewPastOrdersButton => 'View All Orders';
 }

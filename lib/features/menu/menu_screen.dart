@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/widgets/confirm_dialog.dart';
 import '../../core/widgets/currency_formatter.dart';
 import '../../core/widgets/feedback_banner.dart';
 import '../../core/widgets/labeled_action_button.dart';
+import '../../core/widgets/meal_photo_widget.dart';
 import '../../data/models/inventory_item.dart';
 import '../../data/models/meal.dart';
 import '../../data/repositories/repository_providers.dart';
@@ -42,13 +42,15 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
               icon: Icons.add,
               variant: ActionButtonVariant.primary,
               onPressed: () async {
-                final created = await MealFormSheet.show(context);
-                if (created != null) {
-                  await ref.read(menuProvider.notifier).addMeal(created);
+                final result = await MealFormSheet.show(context);
+                if (result?.savedMeal != null) {
+                  await ref
+                      .read(menuProvider.notifier)
+                      .addMeal(result!.savedMeal!);
                   if (!context.mounted) return;
                   showAppFeedback(
                     context,
-                    strings.mealSavedFeedback(created.name),
+                    strings.mealSavedFeedback(result.savedMeal!.name),
                     isSuccess: true,
                   );
                 }
@@ -60,7 +62,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Category Filter Bar
+          // Text-only Category Filter Bar
           Container(
             color: AppTheme.surface,
             padding: const EdgeInsets.symmetric(
@@ -160,41 +162,30 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
       meal: meal,
       inventory: inventory,
       strings: strings,
-      onToggleOutOfStock: () async {
-        final updated = meal.copyWith(
-          isManuallyOutOfStock: !meal.isManuallyOutOfStock,
-        );
+      onToggleAvailable: (available) async {
+        final updated = meal.copyWith(isManuallyOutOfStock: !available);
         await ref.read(menuProvider.notifier).updateMeal(updated);
       },
       onEdit: () async {
-        final edited = await MealFormSheet.show(
+        final result = await MealFormSheet.show(
           context,
           existingMeal: meal,
         );
-        if (edited != null) {
-          await ref.read(menuProvider.notifier).updateMeal(edited);
-          if (!context.mounted) return;
-          showAppFeedback(
-            context,
-            strings.mealSavedFeedback(edited.name),
-            isSuccess: true,
-          );
-        }
-      },
-      onDelete: () async {
-        final confirmed = await showConfirmDialog(
-          context: context,
-          title: strings.removeMealConfirmTitle(meal.name),
-          message: strings.removeMealConfirmBody,
-          yesLabel: strings.yesButton,
-          noLabel: strings.noButton,
-        );
-        if (confirmed) {
+        if (result == null) return;
+        if (result.deleted) {
           await ref.read(menuProvider.notifier).deleteMeal(meal.id);
           if (!context.mounted) return;
           showAppFeedback(
             context,
             strings.mealRemovedFeedback(meal.name),
+          );
+        } else if (result.savedMeal != null) {
+          await ref.read(menuProvider.notifier).updateMeal(result.savedMeal!);
+          if (!context.mounted) return;
+          showAppFeedback(
+            context,
+            strings.mealSavedFeedback(result.savedMeal!.name),
+            isSuccess: true,
           );
         }
       },
@@ -206,18 +197,25 @@ class _MenuMealCard extends StatelessWidget {
   final Meal meal;
   final List<InventoryItem> inventory;
   final AppStrings strings;
-  final VoidCallback onToggleOutOfStock;
+  final ValueChanged<bool> onToggleAvailable;
   final VoidCallback onEdit;
-  final VoidCallback onDelete;
 
   const _MenuMealCard({
     required this.meal,
     required this.inventory,
     required this.strings,
-    required this.onToggleOutOfStock,
+    required this.onToggleAvailable,
     required this.onEdit,
-    required this.onDelete,
   });
+
+  Color _categoryTileColor(MealCategory category) {
+    return switch (category) {
+      MealCategory.silog => AppTheme.silogTileBg,
+      MealCategory.ulam => AppTheme.ulamTileBg,
+      MealCategory.drinks => AppTheme.drinksTileBg,
+      MealCategory.extras => AppTheme.extrasTileBg,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -232,40 +230,50 @@ class _MenuMealCard extends StatelessWidget {
       return '$qtyStr ${inv?.name ?? ing.inventoryItemId}';
     }).join(', ');
 
+    final isAvailable = !meal.isManuallyOutOfStock;
+
+    final fallbackTile = Container(
+      color: _categoryTileColor(meal.category),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(6),
+      child: Text(
+        meal.name,
+        textAlign: TextAlign.center,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w800,
+          color: AppTheme.ink,
+        ),
+      ),
+    );
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(AppTheme.spacingMd),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Meal Thumbnail or Category Badge
                 Container(
                   width: 72,
                   height: 72,
                   decoration: BoxDecoration(
-                    color: AppTheme.secondaryLight,
+                    color: _categoryTileColor(meal.category),
                     borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                     border: Border.all(color: AppTheme.border),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: meal.photoPath != null
-                      ? Image.asset(
-                          meal.photoPath!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => Icon(
-                            meal.category.icon,
-                            size: 36,
-                            color: AppTheme.secondary,
-                          ),
+                      ? MealPhotoWidget(
+                          path: meal.photoPath!,
+                          fallback: fallbackTile,
                         )
-                      : Icon(
-                          meal.category.icon,
-                          size: 36,
-                          color: AppTheme.secondary,
-                        ),
+                      : fallbackTile,
                 ),
                 const SizedBox(width: AppTheme.spacingMd),
                 Expanded(
@@ -278,7 +286,7 @@ class _MenuMealCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${meal.category.label} • ${formatPeso(meal.price)}',
+                        '${meal.category.label} · ${formatPeso(meal.price)}',
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
@@ -303,32 +311,65 @@ class _MenuMealCard extends StatelessWidget {
             ),
             const SizedBox(height: AppTheme.spacingSm),
             Wrap(
-              spacing: AppTheme.spacingXs,
+              spacing: AppTheme.spacingSm,
               runSpacing: AppTheme.spacingXs,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                LabeledActionButton(
-                  label: meal.isManuallyOutOfStock
-                      ? strings.outOfStockBadge
-                      : strings.availableLabel,
-                  icon: meal.isManuallyOutOfStock
-                      ? Icons.block
-                      : Icons.check_circle_outline,
-                  variant: meal.isManuallyOutOfStock
-                      ? ActionButtonVariant.danger
-                      : ActionButtonVariant.outlined,
-                  onPressed: onToggleOutOfStock,
+                // Labeled Availability Switch (>= 56dp tall)
+                InkWell(
+                  onTap: () => onToggleAvailable(!isAvailable),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                  child: Container(
+                    constraints: const BoxConstraints(
+                      minHeight: AppTheme.minTouchTarget,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isAvailable
+                          ? AppTheme.successLight
+                          : AppTheme.dangerLight,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                      border: Border.all(
+                        color: isAvailable ? AppTheme.success : AppTheme.danger,
+                        width: AppTheme.borderWidth,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Switch(
+                          value: isAvailable,
+                          activeThumbColor: Colors.white,
+                          activeTrackColor: AppTheme.success,
+                          inactiveThumbColor: Colors.white,
+                          inactiveTrackColor: AppTheme.danger,
+                          onChanged: onToggleAvailable,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          isAvailable
+                              ? strings.availableLabel
+                              : strings.soldOutLabel,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: isAvailable
+                                ? AppTheme.success
+                                : AppTheme.danger,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
                 LabeledActionButton(
                   label: strings.editButton,
                   icon: Icons.edit_outlined,
                   variant: ActionButtonVariant.outlined,
                   onPressed: onEdit,
-                ),
-                LabeledActionButton(
-                  label: strings.deleteButton,
-                  icon: Icons.delete_outline,
-                  variant: ActionButtonVariant.outlined,
-                  onPressed: onDelete,
                 ),
               ],
             ),
@@ -366,7 +407,7 @@ class _CategoryPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppTheme.radiusMd),
         child: Container(
           constraints: const BoxConstraints(minHeight: AppTheme.minTouchTarget),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           alignment: Alignment.center,
           child: Text(
             label,

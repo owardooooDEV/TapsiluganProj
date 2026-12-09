@@ -45,6 +45,7 @@ class _TapsihanAppState extends ConsumerState<TapsihanApp> {
                       ),
                     );
                   },
+                  onOpenInventory: () => setState(() => _selectedTabIndex = 2),
                 ),
                 const MenuScreen(),
                 const InventoryScreen(),

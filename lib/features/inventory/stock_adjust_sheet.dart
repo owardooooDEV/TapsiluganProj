@@ -80,8 +80,12 @@ class _StockAdjustSheetState extends ConsumerState<StockAdjustSheet> {
   Widget build(BuildContext context) {
     final strings = ref.watch(appStringsProvider);
     final reasons = widget.isAdding
-        ? [strings.reasonRestock, strings.reasonCountFix]
-        : [strings.reasonSpoiled, strings.reasonCountFix];
+        ? const <String>[]
+        : [
+            strings.reasonSpoiled,
+            strings.reasonStaffMeal,
+            strings.reasonOther,
+          ];
 
     return SafeArea(
       child: Padding(
@@ -210,49 +214,51 @@ class _StockAdjustSheetState extends ConsumerState<StockAdjustSheet> {
               ),
               const SizedBox(height: AppTheme.spacingMd),
 
-              // Optional reason
-              Text(
-                strings.adjustReasonLabel,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: AppTheme.spacingXs,
-                runSpacing: AppTheme.spacingXs,
-                children: [
-                  for (final reason in reasons)
-                    ChoiceChip(
-                      label: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 8,
-                        ),
-                        child: Text(
-                          reason,
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            color: _selectedReason == reason
-                                ? Colors.white
-                                : AppTheme.ink,
+              // Optional reason (for Reduce)
+              if (reasons.isNotEmpty) ...[
+                Text(
+                  strings.adjustReasonLabel,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: AppTheme.spacingXs,
+                  runSpacing: AppTheme.spacingXs,
+                  children: [
+                    for (final reason in reasons)
+                      ChoiceChip(
+                        label: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 10,
+                          ),
+                          child: Text(
+                            reason,
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: _selectedReason == reason
+                                  ? Colors.white
+                                  : AppTheme.ink,
+                            ),
                           ),
                         ),
+                        selected: _selectedReason == reason,
+                        selectedColor: AppTheme.secondary,
+                        backgroundColor: AppTheme.surfaceMuted,
+                        onSelected: (selected) {
+                          setState(() {
+                            _selectedReason = selected ? reason : null;
+                          });
+                        },
                       ),
-                      selected: _selectedReason == reason,
-                      selectedColor: AppTheme.secondary,
-                      backgroundColor: AppTheme.surfaceMuted,
-                      onSelected: (selected) {
-                        setState(() {
-                          _selectedReason = selected ? reason : null;
-                        });
-                      },
-                    ),
-                ],
-              ),
-              const SizedBox(height: AppTheme.spacingMd),
+                  ],
+                ),
+                const SizedBox(height: AppTheme.spacingMd),
+              ],
 
               LabeledActionButton(
-                label: strings.saveButton,
+                label: strings.confirmButton,
                 icon: Icons.check_circle_outline,
                 variant: widget.isAdding
                     ? ActionButtonVariant.success
