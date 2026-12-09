@@ -57,60 +57,122 @@ class InventoryScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: ListView.separated(
-        padding: const EdgeInsets.all(AppTheme.spacingMd),
-        itemCount: sorted.length,
-        separatorBuilder: (_, _) => const SizedBox(height: AppTheme.spacingSm),
-        itemBuilder: (context, index) {
-          final item = sorted[index];
-          return _InventoryCard(
-            item: item,
-            strings: strings,
-            onAdjust: (isAdding) async {
-              final result = await StockAdjustSheet.show(
-                context,
-                item: item,
-                isAdding: isAdding,
-              );
-              if (result == null) return;
-              await ref.read(inventoryProvider.notifier).adjustStock(
-                    itemId: item.id,
-                    delta: result.delta,
-                    reason: result.reason,
-                  );
-              if (!context.mounted) return;
-              final updated = ref
-                  .read(inventoryProvider)
-                  .where((i) => i.id == item.id)
-                  .firstOrNull;
-              if (updated != null) {
-                showAppFeedback(
-                  context,
-                  strings.stockUpdatedFeedback(
-                    updated.name,
-                    updated.formattedQuantity,
-                  ),
-                  isSuccess: true,
-                );
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final isTablet = constraints.maxWidth >= 720;
+          final rowCount = isTablet ? (sorted.length / 2).ceil() : sorted.length;
+
+          return ListView.separated(
+            padding: const EdgeInsets.all(AppTheme.spacingMd),
+            itemCount: rowCount,
+            separatorBuilder: (_, _) =>
+                const SizedBox(height: AppTheme.spacingSm),
+            itemBuilder: (context, index) {
+              if (!isTablet) {
+                return _buildCard(context, ref, sorted[index], strings);
               }
-            },
-            onDelete: () async {
-              final confirmed = await showConfirmDialog(
-                context: context,
-                title: strings.removeItemConfirmTitle(item.name),
-                message: strings.removeItemConfirmBody,
-                yesLabel: strings.yesButton,
-                noLabel: strings.noButton,
+              final firstIndex = index * 2;
+              final secondIndex = firstIndex + 1;
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _buildCard(
+                        context,
+                        ref,
+                        sorted[firstIndex],
+                        strings,
+                      ),
+                    ),
+                    const SizedBox(width: AppTheme.spacingSm),
+                    Expanded(
+                      child: secondIndex < sorted.length
+                          ? _buildCard(
+                              context,
+                              ref,
+                              sorted[secondIndex],
+                              strings,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
               );
-              if (confirmed) {
-                await ref
-                    .read(inventoryProvider.notifier)
-                    .deleteItem(item.id);
-              }
             },
           );
         },
       ),
+    );
+  }
+
+  Widget _buildCard(
+    BuildContext context,
+    WidgetRef ref,
+    InventoryItem item,
+    AppStrings strings,
+  ) {
+    return _InventoryCard(
+      item: item,
+      strings: strings,
+      onAdjust: (isAdding) async {
+        final result = await StockAdjustSheet.show(
+          context,
+          item: item,
+          isAdding: isAdding,
+        );
+        if (result == null) return;
+        await ref.read(inventoryProvider.notifier).adjustStock(
+              itemId: item.id,
+              delta: result.delta,
+              reason: result.reason,
+            );
+        if (!context.mounted) return;
+        final updated = ref
+            .read(inventoryProvider)
+            .where((i) => i.id == item.id)
+            .firstOrNull;
+        if (updated != null) {
+          showAppFeedback(
+            context,
+            strings.stockUpdatedFeedback(
+              updated.name,
+              updated.formattedQuantity,
+            ),
+            isSuccess: true,
+          );
+        }
+      },
+      onEdit: () async {
+        final edited = await InventoryItemFormSheet.show(
+          context,
+          existingItem: item,
+        );
+        if (edited != null) {
+          await ref.read(inventoryProvider.notifier).updateItem(edited);
+          if (!context.mounted) return;
+          showAppFeedback(
+            context,
+            strings.stockUpdatedFeedback(
+              edited.name,
+              edited.formattedQuantity,
+            ),
+            isSuccess: true,
+          );
+        }
+      },
+      onDelete: () async {
+        final confirmed = await showConfirmDialog(
+          context: context,
+          title: strings.removeItemConfirmTitle(item.name),
+          message: strings.removeItemConfirmBody,
+          yesLabel: strings.yesButton,
+          noLabel: strings.noButton,
+        );
+        if (confirmed) {
+          await ref.read(inventoryProvider.notifier).deleteItem(item.id);
+        }
+      },
     );
   }
 }
@@ -119,12 +181,14 @@ class _InventoryCard extends StatelessWidget {
   final InventoryItem item;
   final AppStrings strings;
   final ValueChanged<bool> onAdjust;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   const _InventoryCard({
     required this.item,
     required this.strings,
     required this.onAdjust,
+    required this.onEdit,
     required this.onDelete,
   });
 
@@ -148,6 +212,7 @@ class _InventoryCard extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -217,6 +282,12 @@ class _InventoryCard extends StatelessWidget {
                 icon: Icons.remove,
                 variant: ActionButtonVariant.outlined,
                 onPressed: item.quantity <= 0 ? null : () => onAdjust(false),
+              ),
+              LabeledActionButton(
+                label: strings.editButton,
+                icon: Icons.edit_outlined,
+                variant: ActionButtonVariant.outlined,
+                onPressed: onEdit,
               ),
               LabeledActionButton(
                 label: strings.deleteButton,

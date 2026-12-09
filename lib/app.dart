@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/l10n/app_strings.dart';
 import 'core/theme/app_theme.dart';
+import 'data/repositories/repository_providers.dart';
 import 'features/inventory/inventory_screen.dart';
 import 'features/menu/menu_screen.dart';
 import 'features/orders/order_history_screen.dart';
@@ -21,6 +22,10 @@ class _TapsihanAppState extends ConsumerState<TapsihanApp> {
   @override
   Widget build(BuildContext context) {
     final strings = ref.watch(appStringsProvider);
+    final inventory = ref.watch(inventoryProvider);
+    final lowStockCount = inventory
+        .where((i) => i.isLowStock || i.isOutOfStock)
+        .length;
 
     return MaterialApp(
       title: 'Tapsihan POS',
@@ -72,8 +77,20 @@ class _TapsihanAppState extends ConsumerState<TapsihanApp> {
                     label: strings.tabMenu,
                   ),
                   NavigationDestination(
-                    icon: const Icon(Icons.inventory_2_outlined),
-                    selectedIcon: const Icon(Icons.inventory_2),
+                    icon: Badge.count(
+                      count: lowStockCount,
+                      isLabelVisible: lowStockCount > 0,
+                      backgroundColor: AppTheme.warning,
+                      textColor: Colors.white,
+                      child: const Icon(Icons.inventory_2_outlined),
+                    ),
+                    selectedIcon: Badge.count(
+                      count: lowStockCount,
+                      isLabelVisible: lowStockCount > 0,
+                      backgroundColor: AppTheme.warning,
+                      textColor: Colors.white,
+                      child: const Icon(Icons.inventory_2),
+                    ),
                     label: strings.tabInventory,
                   ),
                   NavigationDestination(

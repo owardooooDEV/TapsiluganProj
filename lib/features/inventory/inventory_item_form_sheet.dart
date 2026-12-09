@@ -7,9 +7,14 @@ import '../../core/widgets/labeled_action_button.dart';
 import '../../data/models/inventory_item.dart';
 
 class InventoryItemFormSheet extends ConsumerStatefulWidget {
-  const InventoryItemFormSheet({super.key});
+  final InventoryItem? existingItem;
 
-  static Future<InventoryItem?> show(BuildContext context) {
+  const InventoryItemFormSheet({super.key, this.existingItem});
+
+  static Future<InventoryItem?> show(
+    BuildContext context, {
+    InventoryItem? existingItem,
+  }) {
     return showModalBottomSheet<InventoryItem>(
       context: context,
       isScrollControlled: true,
@@ -20,7 +25,7 @@ class InventoryItemFormSheet extends ConsumerStatefulWidget {
         ),
         side: BorderSide(color: AppTheme.borderStrong, width: 2),
       ),
-      builder: (_) => const InventoryItemFormSheet(),
+      builder: (_) => InventoryItemFormSheet(existingItem: existingItem),
     );
   }
 
@@ -31,11 +36,35 @@ class InventoryItemFormSheet extends ConsumerStatefulWidget {
 
 class _InventoryItemFormSheetState
     extends ConsumerState<InventoryItemFormSheet> {
-  final _nameController = TextEditingController();
-  final _qtyController = TextEditingController(text: '10');
-  final _thresholdController = TextEditingController(text: '5');
-  final _costController = TextEditingController();
-  StockUnit _unit = StockUnit.pcs;
+  late final TextEditingController _nameController;
+  late final TextEditingController _qtyController;
+  late final TextEditingController _thresholdController;
+  late final TextEditingController _costController;
+  late StockUnit _unit;
+
+  @override
+  void initState() {
+    super.initState();
+    final item = widget.existingItem;
+    _nameController = TextEditingController(text: item?.name ?? '');
+    _qtyController = TextEditingController(
+      text: item != null ? _formatNum(item.quantity) : '10',
+    );
+    _thresholdController = TextEditingController(
+      text: item != null ? _formatNum(item.lowStockThreshold) : '5',
+    );
+    _costController = TextEditingController(
+      text: item?.costPerUnit != null ? _formatNum(item!.costPerUnit!) : '',
+    );
+    _unit = item?.unit ?? StockUnit.pcs;
+  }
+
+  String _formatNum(double value) {
+    final rounded = value.roundToDouble();
+    return (value - rounded).abs() < 0.01
+        ? rounded.toInt().toString()
+        : value.toStringAsFixed(1);
+  }
 
   @override
   void dispose() {
@@ -68,7 +97,9 @@ class _InventoryItemFormSheetState
                 children: [
                   Expanded(
                     child: Text(
-                      strings.addInventoryItemButton,
+                      widget.existingItem != null
+                          ? '${strings.editButton} ${widget.existingItem!.name}'
+                          : strings.addInventoryItemButton,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
@@ -259,7 +290,8 @@ class _InventoryItemFormSheetState
 
     Navigator.of(context).pop(
       InventoryItem(
-        id: 'inv_${DateTime.now().millisecondsSinceEpoch}',
+        id: widget.existingItem?.id ??
+            'inv_${DateTime.now().millisecondsSinceEpoch}',
         name: name,
         quantity: qty,
         unit: _unit,

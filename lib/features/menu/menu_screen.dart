@@ -90,58 +90,56 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
           ),
           const Divider(),
 
-          // Menu List
+          // Menu List (1-col on phone, 2-col on tablet)
           Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.all(AppTheme.spacingMd),
-              itemCount: filtered.length,
-              separatorBuilder: (_, _) =>
-                  const SizedBox(height: AppTheme.spacingSm),
-              itemBuilder: (context, index) {
-                final meal = filtered[index];
-                return _MenuMealCard(
-                  meal: meal,
-                  inventory: inventory,
-                  strings: strings,
-                  onToggleOutOfStock: () async {
-                    final updated = meal.copyWith(
-                      isManuallyOutOfStock: !meal.isManuallyOutOfStock,
-                    );
-                    await ref.read(menuProvider.notifier).updateMeal(updated);
-                  },
-                  onEdit: () async {
-                    final edited = await MealFormSheet.show(
-                      context,
-                      existingMeal: meal,
-                    );
-                    if (edited != null) {
-                      await ref.read(menuProvider.notifier).updateMeal(edited);
-                      if (!context.mounted) return;
-                      showAppFeedback(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isTablet = constraints.maxWidth >= 720;
+                final rowCount =
+                    isTablet ? (filtered.length / 2).ceil() : filtered.length;
+
+                return ListView.separated(
+                  padding: const EdgeInsets.all(AppTheme.spacingMd),
+                  itemCount: rowCount,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: AppTheme.spacingSm),
+                  itemBuilder: (context, index) {
+                    if (!isTablet) {
+                      return _buildMealCard(
                         context,
-                        strings.mealSavedFeedback(edited.name),
-                        isSuccess: true,
+                        filtered[index],
+                        inventory,
+                        strings,
                       );
                     }
-                  },
-                  onDelete: () async {
-                    final confirmed = await showConfirmDialog(
-                      context: context,
-                      title: strings.removeMealConfirmTitle(meal.name),
-                      message: strings.removeMealConfirmBody,
-                      yesLabel: strings.yesButton,
-                      noLabel: strings.noButton,
+                    final firstIndex = index * 2;
+                    final secondIndex = firstIndex + 1;
+                    return IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _buildMealCard(
+                              context,
+                              filtered[firstIndex],
+                              inventory,
+                              strings,
+                            ),
+                          ),
+                          const SizedBox(width: AppTheme.spacingSm),
+                          Expanded(
+                            child: secondIndex < filtered.length
+                                ? _buildMealCard(
+                                    context,
+                                    filtered[secondIndex],
+                                    inventory,
+                                    strings,
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
                     );
-                    if (confirmed) {
-                      await ref
-                          .read(menuProvider.notifier)
-                          .deleteMeal(meal.id);
-                      if (!context.mounted) return;
-                      showAppFeedback(
-                        context,
-                        strings.mealRemovedFeedback(meal.name),
-                      );
-                    }
                   },
                 );
               },
@@ -149,6 +147,57 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildMealCard(
+    BuildContext context,
+    Meal meal,
+    List<InventoryItem> inventory,
+    AppStrings strings,
+  ) {
+    return _MenuMealCard(
+      meal: meal,
+      inventory: inventory,
+      strings: strings,
+      onToggleOutOfStock: () async {
+        final updated = meal.copyWith(
+          isManuallyOutOfStock: !meal.isManuallyOutOfStock,
+        );
+        await ref.read(menuProvider.notifier).updateMeal(updated);
+      },
+      onEdit: () async {
+        final edited = await MealFormSheet.show(
+          context,
+          existingMeal: meal,
+        );
+        if (edited != null) {
+          await ref.read(menuProvider.notifier).updateMeal(edited);
+          if (!context.mounted) return;
+          showAppFeedback(
+            context,
+            strings.mealSavedFeedback(edited.name),
+            isSuccess: true,
+          );
+        }
+      },
+      onDelete: () async {
+        final confirmed = await showConfirmDialog(
+          context: context,
+          title: strings.removeMealConfirmTitle(meal.name),
+          message: strings.removeMealConfirmBody,
+          yesLabel: strings.yesButton,
+          noLabel: strings.noButton,
+        );
+        if (confirmed) {
+          await ref.read(menuProvider.notifier).deleteMeal(meal.id);
+          if (!context.mounted) return;
+          showAppFeedback(
+            context,
+            strings.mealRemovedFeedback(meal.name),
+          );
+        }
+      },
     );
   }
 }
