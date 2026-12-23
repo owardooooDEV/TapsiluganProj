@@ -28,6 +28,9 @@ class InventoryScreen extends ConsumerWidget {
         return a.name.compareTo(b.name);
       });
 
+    final firstMissingCost =
+        items.where((i) => i.costPerUnit == null).firstOrNull;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(strings.inventoryTitle),
@@ -83,6 +86,87 @@ class InventoryScreen extends ConsumerWidget {
               },
             ),
           ),
+          if (firstMissingCost != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppTheme.spacingMd,
+                AppTheme.spacingSm,
+                AppTheme.spacingMd,
+                0,
+              ),
+              child: Material(
+                color: AppTheme.warningLight,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                  side: const BorderSide(
+                    color: AppTheme.warning,
+                    width: AppTheme.borderWidth,
+                  ),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                  onTap: () async {
+                    final result = await InventoryItemFormSheet.show(
+                      context,
+                      existingItem: firstMissingCost,
+                    );
+                    if (result == null) return;
+                    if (result.deleted) {
+                      await ref
+                          .read(inventoryProvider.notifier)
+                          .deleteItem(firstMissingCost.id);
+                    } else if (result.savedItem != null) {
+                      await ref
+                          .read(inventoryProvider.notifier)
+                          .updateItem(result.savedItem!);
+                      if (!context.mounted) return;
+                      showAppFeedback(
+                        context,
+                        strings.stockUpdatedFeedback(
+                          result.savedItem!.name,
+                          result.savedItem!.formattedQuantity,
+                        ),
+                        isSuccess: true,
+                      );
+                    }
+                  },
+                  child: Container(
+                    constraints: const BoxConstraints(
+                      minHeight: AppTheme.minTouchTarget,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppTheme.spacingMd,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.info_outline,
+                          color: AppTheme.warning,
+                          size: 24,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            strings.setCostHintBanner,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.warning,
+                            ),
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right,
+                          color: AppTheme.warning,
+                          size: 24,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           Expanded(
             child: LayoutBuilder(
         builder: (context, constraints) {

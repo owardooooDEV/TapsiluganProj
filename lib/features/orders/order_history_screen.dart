@@ -296,7 +296,7 @@ class _OrderHistoryScreenState extends ConsumerState<OrderHistoryScreen> {
       builder: (dialogContext) {
         return AlertDialog(
           title: Text(
-            'Order #${order.displayNumber} • ${formatTime(order.createdAt)}',
+            'Order #${order.displayNumber} • ${order.orderType.label} • ${formatTime(order.createdAt)}',
           ),
           content: SizedBox(
             width: 380,
@@ -570,6 +570,28 @@ class _OrderTile extends StatelessWidget {
                             Text(
                               'Order #${order.displayNumber} · ${formatTime(order.createdAt)}',
                               style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppTheme.surfaceMuted,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: AppTheme.borderStrong,
+                                  width: 1.2,
+                                ),
+                              ),
+                              child: Text(
+                                order.orderType.label,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.ink,
+                                ),
+                              ),
                             ),
                             for (final method in methods)
                               _MethodTag(

@@ -211,8 +211,8 @@ class _MenuMealCard extends StatelessWidget {
   Color _categoryTileColor(MealCategory category) {
     return switch (category) {
       MealCategory.silog => AppTheme.silogTileBg,
-      MealCategory.ulam => AppTheme.ulamTileBg,
-      MealCategory.drinks => AppTheme.drinksTileBg,
+      MealCategory.noodles => AppTheme.drinksTileBg,
+      MealCategory.riceMeals => AppTheme.ulamTileBg,
       MealCategory.extras => AppTheme.extrasTileBg,
     };
   }

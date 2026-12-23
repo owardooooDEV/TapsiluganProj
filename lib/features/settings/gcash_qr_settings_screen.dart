@@ -7,6 +7,7 @@ import '../../core/widgets/feedback_banner.dart';
 import '../../core/widgets/labeled_action_button.dart';
 import '../../core/widgets/meal_photo_widget.dart';
 import '../../data/repositories/repository_providers.dart';
+import '../../data/repositories/supabase_storage_service.dart';
 
 /// Shows the uploaded GCash QR image in a high-contrast dialog so a customer
 /// can scan it directly from the screen.
@@ -92,7 +93,11 @@ class GcashQrSettingsScreen extends ConsumerWidget {
         imageQuality: 90,
       );
       if (file != null) {
-        ref.read(gcashQrPathProvider.notifier).setPath(file.path);
+        final uploadedUrl = await SupabaseStorageService.uploadImage(
+          file,
+          folder: 'settings',
+        );
+        ref.read(gcashQrPathProvider.notifier).setPath(uploadedUrl);
         if (context.mounted) {
           showAppFeedback(
             context,

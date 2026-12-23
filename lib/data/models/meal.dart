@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 enum MealCategory {
   silog('Silog', Icons.egg_alt_outlined),
-  ulam('Ulam', Icons.restaurant_outlined),
-  drinks('Drinks', Icons.local_cafe_outlined),
+  noodles('Noodles', Icons.ramen_dining_outlined),
+  riceMeals('Rice Meals', Icons.restaurant_outlined),
   extras('Extras', Icons.rice_bowl_outlined);
 
   final String label;

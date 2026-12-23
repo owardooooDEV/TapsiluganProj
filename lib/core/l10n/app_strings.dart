@@ -170,6 +170,8 @@ class AppStrings {
   String get currentQtyLabel => 'Current Quantity';
   String get lowStockThresholdLabel => 'Low-Stock Warning At';
   String get costPerUnitLabel => 'Cost per Unit (₱, optional)';
+  String get setCostHintBanner =>
+      'Set the cost of each item to see accurate profit';
   String get adjustAmountLabel => 'How much?';
   String get adjustReasonLabel => 'Reason (Optional)';
   String get reasonSpoiled => 'Spoiled';

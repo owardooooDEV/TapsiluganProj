@@ -22,6 +22,7 @@ class MealPhotoWidget extends StatelessWidget {
       return Image.asset(
         path,
         fit: fit,
+        cacheWidth: 400,
         errorBuilder: (_, _, _) => fallback,
       );
     }

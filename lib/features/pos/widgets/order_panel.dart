@@ -88,6 +88,76 @@ class OrderPanel extends ConsumerWidget {
             ),
           ),
 
+          // Dine-In / Take-Out Toggle (new orders only)
+          if (!isEditing)
+            Container(
+              padding: const EdgeInsets.fromLTRB(
+                AppTheme.spacingMd,
+                AppTheme.spacingSm,
+                AppTheme.spacingMd,
+                AppTheme.spacingSm,
+              ),
+              decoration: const BoxDecoration(
+                color: AppTheme.surface,
+                border: Border(
+                  bottom: BorderSide(
+                    color: AppTheme.border,
+                    width: AppTheme.borderWidth,
+                  ),
+                ),
+              ),
+              child: Row(
+                children: [
+                  for (final type in OrderType.values) ...[
+                    if (type != OrderType.values.first)
+                      const SizedBox(width: AppTheme.spacingXs),
+                    Expanded(
+                      child: Material(
+                        color: posState.orderType == type
+                            ? AppTheme.secondary
+                            : AppTheme.surfaceMuted,
+                        shape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(AppTheme.radiusMd),
+                          side: BorderSide(
+                            color: posState.orderType == type
+                                ? AppTheme.secondary
+                                : AppTheme.borderStrong,
+                            width: AppTheme.borderWidth,
+                          ),
+                        ),
+                        child: InkWell(
+                          onTap: () => posController.setOrderType(type),
+                          borderRadius:
+                              BorderRadius.circular(AppTheme.radiusMd),
+                          child: Container(
+                            constraints: const BoxConstraints(
+                              minHeight: AppTheme.minTouchTarget,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 10,
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              type.label,
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w700,
+                                color: posState.orderType == type
+                                    ? Colors.white
+                                    : AppTheme.ink,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+
           // Cart Items List
           Expanded(
             child: cartEntries.isEmpty
@@ -190,17 +260,26 @@ class OrderPanel extends ConsumerWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            strings.totalLabel,
-                            style: Theme.of(context).textTheme.titleLarge,
+                          Flexible(
+                            child: Text(
+                              strings.totalLabel,
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
                           ),
-                          Text(
-                            formatPeso(total),
-                            style: const TextStyle(
-                              fontSize: 30,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.primary,
-                              fontFeatures: AppTheme.tabularFigures,
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                formatPeso(total),
+                                style: const TextStyle(
+                                  fontSize: 30,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.primary,
+                                  fontFeatures: AppTheme.tabularFigures,
+                                ),
+                              ),
                             ),
                           ),
                         ],

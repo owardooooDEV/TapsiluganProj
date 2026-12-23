@@ -9,6 +9,7 @@ class PosState {
   /// Maps mealId -> quantity in current order.
   final Map<String, int> cart;
   final MealCategory? selectedCategory;
+  final OrderType orderType;
 
   /// Non-null when editing an existing completed order from today.
   final CompletedOrder? editingOrder;
@@ -22,6 +23,7 @@ class PosState {
   const PosState({
     this.cart = const {},
     this.selectedCategory,
+    this.orderType = OrderType.dineIn,
     this.editingOrder,
     this.originalCart = const {},
     this.savedDraftCart,
@@ -47,6 +49,7 @@ class PosState {
     Map<String, int>? cart,
     MealCategory? selectedCategory,
     bool clearCategory = false,
+    OrderType? orderType,
     CompletedOrder? editingOrder,
     bool clearEditingOrder = false,
     Map<String, int>? originalCart,
@@ -57,6 +60,7 @@ class PosState {
       cart: cart ?? this.cart,
       selectedCategory:
           clearCategory ? null : (selectedCategory ?? this.selectedCategory),
+      orderType: orderType ?? this.orderType,
       editingOrder:
           clearEditingOrder ? null : (editingOrder ?? this.editingOrder),
       originalCart: originalCart ?? this.originalCart,
@@ -197,8 +201,12 @@ class PosController extends Notifier<PosState> {
     state = state.copyWith(cart: nextCart);
   }
 
+  void setOrderType(OrderType type) {
+    state = state.copyWith(orderType: type);
+  }
+
   void clearOrder() {
-    state = state.copyWith(cart: const {});
+    state = state.copyWith(cart: const {}, orderType: OrderType.dineIn);
   }
 
   double unitPriceForMeal(Meal meal) {
@@ -260,6 +268,7 @@ class PosController extends Notifier<PosState> {
       id: 'ord_${now.millisecondsSinceEpoch}',
       orderNumber: orderNumber,
       createdAt: now,
+      orderType: state.orderType,
       items: lineItems,
       payments: [
         OrderPayment(
@@ -275,13 +284,13 @@ class PosController extends Notifier<PosState> {
           : payment.changeGiven,
     );
 
+    final savedOrder = await ref.read(ordersProvider.notifier).saveOrder(order);
     await ref
         .read(inventoryProvider.notifier)
-        .deductForMeals(mealQuantities, orderId: order.id);
-    await ref.read(ordersProvider.notifier).saveOrder(order);
+        .deductForMeals(mealQuantities, orderId: savedOrder.id);
     clearOrder();
 
-    return order;
+    return savedOrder;
   }
 
   /// Saves edits to the currently opened order, applying ONLY the inventory
@@ -388,13 +397,14 @@ class PosController extends Notifier<PosState> {
       editLog: [...originalOrder.editLog, ...newEntries],
     );
 
+    final savedOrder =
+        await ref.read(ordersProvider.notifier).updateOrder(updatedOrder);
     if (mealDeltas.isNotEmpty) {
       await ref.read(inventoryProvider.notifier).applyMealDeltas(mealDeltas);
     }
-    await ref.read(ordersProvider.notifier).updateOrder(updatedOrder);
     cancelEditing();
 
-    return updatedOrder;
+    return savedOrder;
   }
 
   Map<String, double> _sumIngredientsForMap(

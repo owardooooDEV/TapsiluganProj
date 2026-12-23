@@ -10,16 +10,28 @@ import '../../core/widgets/meal_photo_widget.dart';
 import '../../data/models/inventory_item.dart';
 import '../../data/models/meal.dart';
 import '../../data/repositories/repository_providers.dart';
+import '../../data/repositories/supabase_storage_service.dart';
 
-/// Bundled meal photo presets so owners can attach a photo quickly.
+/// Preset photos available in assets/images/menu/.
 const List<String> availableMealPhotos = [
-  'assets/images/meals/tapsilog.jpg',
-  'assets/images/meals/longsilog.jpg',
-  'assets/images/meals/tosilog.jpg',
-  'assets/images/meals/bangsilog.jpg',
-  'assets/images/meals/sinangag.jpg',
-  'assets/images/meals/softdrinks.jpg',
-  'assets/images/meals/kape.jpg',
+  'assets/images/menu/tapsilog.jpg',
+  'assets/images/menu/tosilog.jpg',
+  'assets/images/menu/longsilog.jpg',
+  'assets/images/menu/shanghai_silog.jpg',
+  'assets/images/menu/imbosilog.jpg',
+  'assets/images/menu/bangsilog.jpg',
+  'assets/images/menu/hamsilog.jpg',
+  'assets/images/menu/porksilog.jpg',
+  'assets/images/menu/chicksilog.jpg',
+  'assets/images/menu/cornsilog.jpg',
+  'assets/images/menu/hotsilog.jpg',
+  'assets/images/menu/footlong_silog.jpg',
+  'assets/images/menu/nugget_silog.jpg',
+  'assets/images/menu/silog.jpg',
+  'assets/images/menu/bihon.jpg',
+  'assets/images/menu/canton.jpg',
+  'assets/images/menu/miki_bihon.jpg',
+  'assets/images/menu/lomi.jpg',
 ];
 
 class MealFormResult {
@@ -88,11 +100,17 @@ class _MealFormSheetState extends ConsumerState<MealFormSheet> {
     try {
       final XFile? file = await _picker.pickImage(
         source: source,
-        maxWidth: 1024,
+        maxWidth: 800,
         imageQuality: 85,
       );
       if (file != null && mounted) {
-        setState(() => _photoPath = file.path);
+        final uploadedUrl = await SupabaseStorageService.uploadImage(
+          file,
+          folder: 'meals',
+        );
+        if (mounted) {
+          setState(() => _photoPath = uploadedUrl);
+        }
       }
     } catch (_) {
       // Ignore if camera/gallery is unavailable on current platform.

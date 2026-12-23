@@ -7,6 +7,7 @@ import '../../core/widgets/labeled_action_button.dart';
 import '../../data/models/order.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../orders/order_history_screen.dart';
+import 'cash_count_sheet.dart';
 import '../settings/gcash_qr_settings_screen.dart';
 
 class SummaryScreen extends ConsumerWidget {
@@ -152,6 +153,17 @@ class SummaryScreen extends ConsumerWidget {
                       ),
                     );
                   },
+                ),
+                const SizedBox(height: AppTheme.spacingXs),
+                LabeledActionButton(
+                  label: 'End-of-Day Cash Count',
+                  icon: Icons.payments_outlined,
+                  variant: ActionButtonVariant.secondary,
+                  expand: true,
+                  onPressed: () => CashCountSheet.show(
+                    context,
+                    expectedCash: todayCash,
+                  ),
                 ),
               ],
             ),

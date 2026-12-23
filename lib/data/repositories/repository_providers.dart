@@ -8,6 +8,7 @@ import 'inventory_repository.dart';
 import 'inventory_transaction_repository.dart';
 import 'menu_repository.dart';
 import 'order_repository.dart';
+import 'supabase_storage_service.dart';
 
 // ---------------------------------------------------------------------------
 // Repository Bindings (Swap implementations here when adding a backend)
@@ -192,17 +193,19 @@ class OrdersNotifier extends Notifier<List<CompletedOrder>> {
 
   OrderRepository get _repo => ref.read(orderRepositoryProvider);
 
-  Future<void> saveOrder(CompletedOrder order) async {
-    await _repo.saveOrder(order);
-    state = [order, ...state];
+  Future<CompletedOrder> saveOrder(CompletedOrder order) async {
+    final saved = await _repo.saveOrder(order);
+    state = [saved, ...state];
+    return saved;
   }
 
-  Future<void> updateOrder(CompletedOrder order) async {
-    await _repo.updateOrder(order);
+  Future<CompletedOrder> updateOrder(CompletedOrder order) async {
+    final saved = await _repo.updateOrder(order);
     state = [
       for (final existing in state)
-        if (existing.id == order.id) order else existing,
+        if (existing.id == saved.id) saved else existing,
     ];
+    return saved;
   }
 
   int nextOrderNumber() {
@@ -221,12 +224,18 @@ final ordersProvider = NotifierProvider<OrdersNotifier, List<CompletedOrder>>(
   OrdersNotifier.new,
 );
 
-/// Optional uploaded GCash QR image path (stored in memory for this UI phase).
+/// Initial GCash QR URL loaded from Supabase `app_settings` on startup.
+final initialGcashQrPathProvider = Provider<String?>((ref) => null);
+
+/// Uploaded GCash QR image path/URL, persisted to Supabase `app_settings`.
 class GcashQrPathNotifier extends Notifier<String?> {
   @override
-  String? build() => null;
+  String? build() => ref.watch(initialGcashQrPathProvider);
 
-  void setPath(String? path) => state = path;
+  void setPath(String? path) {
+    state = path;
+    SupabaseStorageService.saveGcashQrUrl(path);
+  }
 }
 
 final gcashQrPathProvider = NotifierProvider<GcashQrPathNotifier, String?>(
@@ -244,7 +253,7 @@ class InventoryTransactionsNotifier
   Future<void> record(List<InventoryTransaction> transactions) async {
     if (transactions.isEmpty) return;
     await _repo.recordTransactions(transactions);
-    state = [...transactions, ...state];
+    state = List.of(_repo.itemsSync);
   }
 }
 

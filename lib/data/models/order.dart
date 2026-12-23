@@ -6,6 +6,14 @@ enum PaymentMethod {
   const PaymentMethod(this.label);
 }
 
+enum OrderType {
+  dineIn('Dine-In'),
+  takeOut('Take-Out');
+
+  final String label;
+  const OrderType(this.label);
+}
+
 /// Records an individual payment or refund against an order.
 /// Positive [amount] is a payment; negative [amount] is a refund.
 class OrderPayment {
@@ -125,6 +133,7 @@ class CompletedOrder {
   final String id;
   final int? orderNumber;
   final DateTime createdAt;
+  final OrderType orderType;
   final List<OrderLineItem> items;
   final List<OrderPayment> payments;
   final List<OrderEditEntry> editLog;
@@ -135,6 +144,7 @@ class CompletedOrder {
     required this.id,
     this.orderNumber,
     required this.createdAt,
+    this.orderType = OrderType.dineIn,
     required this.items,
     required this.payments,
     this.editLog = const [],
@@ -199,6 +209,7 @@ class CompletedOrder {
     String? id,
     int? orderNumber,
     DateTime? createdAt,
+    OrderType? orderType,
     List<OrderLineItem>? items,
     List<OrderPayment>? payments,
     List<OrderEditEntry>? editLog,
@@ -209,6 +220,7 @@ class CompletedOrder {
       id: id ?? this.id,
       orderNumber: orderNumber ?? this.orderNumber,
       createdAt: createdAt ?? this.createdAt,
+      orderType: orderType ?? this.orderType,
       items: items ?? this.items,
       payments: payments ?? this.payments,
       editLog: editLog ?? this.editLog,
@@ -221,6 +233,7 @@ class CompletedOrder {
         'id': id,
         'orderNumber': orderNumber,
         'createdAt': createdAt.toIso8601String(),
+        'orderType': orderType.name,
         'items': items.map((e) => e.toJson()).toList(),
         'payments': payments.map((e) => e.toJson()).toList(),
         'editLog': editLog.map((e) => e.toJson()).toList(),
@@ -233,6 +246,10 @@ class CompletedOrder {
     final rawPayments = json['payments'] as List<dynamic>?;
     final rawEditLog = json['editLog'] as List<dynamic>? ?? const [];
     final createdAt = DateTime.parse(json['createdAt'] as String);
+    final rawOrderType = json['orderType'] as String?;
+    final orderType = rawOrderType == 'takeOut' || rawOrderType == 'take_out'
+        ? OrderType.takeOut
+        : OrderType.dineIn;
     final items = rawItems
         .map((e) => OrderLineItem.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -254,6 +271,7 @@ class CompletedOrder {
       id: json['id'] as String,
       orderNumber: (json['orderNumber'] as num?)?.toInt(),
       createdAt: createdAt,
+      orderType: orderType,
       items: items,
       payments: payments,
       editLog: rawEditLog
