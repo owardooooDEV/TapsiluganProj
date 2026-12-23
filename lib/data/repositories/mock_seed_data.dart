@@ -229,16 +229,27 @@ class MockSeedData {
       ];
 
   /// 3 days of completed orders (Today, Yesterday, 2 days ago).
+  /// Includes GCash payments and one already-edited order with an extra payment
+  /// and edit log entry.
   static List<CompletedOrder> initialOrders(DateTime now) {
     final today = DateTime(now.year, now.month, now.day);
     final yesterday = today.subtract(const Duration(days: 1));
     final twoDaysAgo = today.subtract(const Duration(days: 2));
 
+    final ord101Time = today.add(const Duration(hours: 7, minutes: 15));
+    final ord102Time = today.add(const Duration(hours: 8, minutes: 40));
+    final ord103Time = today.add(const Duration(hours: 10, minutes: 5));
+    final ord103EditTime = today.add(const Duration(hours: 10, minutes: 18));
+    final ord091Time = yesterday.add(const Duration(hours: 7, minutes: 30));
+    final ord092Time = yesterday.add(const Duration(hours: 12, minutes: 10));
+    final ord081Time = twoDaysAgo.add(const Duration(hours: 8, minutes: 20));
+
     return [
-      // Today
+      // Today — Cash
       CompletedOrder(
         id: 'ord_101',
-        createdAt: today.add(const Duration(hours: 7, minutes: 15)),
+        orderNumber: 101,
+        createdAt: ord101Time,
         items: const [
           OrderLineItem(
             mealId: 'meal_tapsilog',
@@ -255,14 +266,21 @@ class MockSeedData {
             quantity: 1,
           ),
         ],
-        totalAmount: 210,
-        totalCost: 115,
+        payments: [
+          OrderPayment(
+            method: PaymentMethod.cash,
+            amount: 210,
+            timestamp: ord101Time,
+          ),
+        ],
         amountReceived: 500,
         changeGiven: 290,
       ),
+      // Today — GCash
       CompletedOrder(
         id: 'ord_102',
-        createdAt: today.add(const Duration(hours: 8, minutes: 40)),
+        orderNumber: 102,
+        createdAt: ord102Time,
         items: const [
           OrderLineItem(
             mealId: 'meal_longsilog',
@@ -279,14 +297,22 @@ class MockSeedData {
             quantity: 1,
           ),
         ],
-        totalAmount: 110,
-        totalCost: 62,
+        payments: [
+          OrderPayment(
+            method: PaymentMethod.gcash,
+            amount: 110,
+            gcashReference: '3914',
+            timestamp: ord102Time,
+          ),
+        ],
         amountReceived: 110,
         changeGiven: 0,
       ),
+      // Today — Edited order (initial Cash + additional GCash payment for extra rice)
       CompletedOrder(
         id: 'ord_103',
-        createdAt: today.add(const Duration(hours: 10, minutes: 5)),
+        orderNumber: 103,
+        createdAt: ord103Time,
         items: const [
           OrderLineItem(
             mealId: 'meal_bangsilog',
@@ -303,16 +329,34 @@ class MockSeedData {
             quantity: 1,
           ),
         ],
-        totalAmount: 125,
-        totalCost: 69,
+        payments: [
+          OrderPayment(
+            method: PaymentMethod.cash,
+            amount: 105,
+            timestamp: ord103Time,
+          ),
+          OrderPayment(
+            method: PaymentMethod.gcash,
+            amount: 20,
+            gcashReference: '4821',
+            timestamp: ord103EditTime,
+          ),
+        ],
+        editLog: [
+          OrderEditEntry(
+            timestamp: ord103EditTime,
+            description: 'Added Kanin / Sinangag ×1',
+          ),
+        ],
         amountReceived: 200,
-        changeGiven: 75,
+        changeGiven: 95,
       ),
 
-      // Yesterday
+      // Yesterday — Cash
       CompletedOrder(
         id: 'ord_091',
-        createdAt: yesterday.add(const Duration(hours: 7, minutes: 30)),
+        orderNumber: 91,
+        createdAt: ord091Time,
         items: const [
           OrderLineItem(
             mealId: 'meal_tapsilog',
@@ -329,14 +373,21 @@ class MockSeedData {
             quantity: 2,
           ),
         ],
-        totalAmount: 335,
-        totalCost: 190,
+        payments: [
+          OrderPayment(
+            method: PaymentMethod.cash,
+            amount: 335,
+            timestamp: ord091Time,
+          ),
+        ],
         amountReceived: 500,
         changeGiven: 165,
       ),
+      // Yesterday — GCash
       CompletedOrder(
         id: 'ord_092',
-        createdAt: yesterday.add(const Duration(hours: 12, minutes: 10)),
+        orderNumber: 92,
+        createdAt: ord092Time,
         items: const [
           OrderLineItem(
             mealId: 'meal_tosilog',
@@ -353,16 +404,23 @@ class MockSeedData {
             quantity: 1,
           ),
         ],
-        totalAmount: 188,
-        totalCost: 104,
-        amountReceived: 200,
-        changeGiven: 12,
+        payments: [
+          OrderPayment(
+            method: PaymentMethod.gcash,
+            amount: 188,
+            gcashReference: '7720',
+            timestamp: ord092Time,
+          ),
+        ],
+        amountReceived: 188,
+        changeGiven: 0,
       ),
 
-      // 2 days ago
+      // 2 days ago — GCash
       CompletedOrder(
         id: 'ord_081',
-        createdAt: twoDaysAgo.add(const Duration(hours: 8, minutes: 20)),
+        orderNumber: 81,
+        createdAt: ord081Time,
         items: const [
           OrderLineItem(
             mealId: 'meal_hotsilog',
@@ -379,10 +437,16 @@ class MockSeedData {
             quantity: 2,
           ),
         ],
-        totalAmount: 190,
-        totalCost: 90,
-        amountReceived: 200,
-        changeGiven: 10,
+        payments: [
+          OrderPayment(
+            method: PaymentMethod.gcash,
+            amount: 190,
+            gcashReference: '1509',
+            timestamp: ord081Time,
+          ),
+        ],
+        amountReceived: 190,
+        changeGiven: 0,
       ),
     ];
   }

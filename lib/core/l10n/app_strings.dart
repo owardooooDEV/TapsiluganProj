@@ -53,6 +53,8 @@ class AppStrings {
 
   // Payment / Change Calculator Sheet
   String get paymentSheetTitle => 'Payment & Change';
+  String get cashMethod => 'Cash';
+  String get gcashMethod => 'GCash';
   String get amountDueLabel => 'Amount Due';
   String get amountReceivedLabel => 'Amount Received';
   String get changeLabel => 'Change';
@@ -60,6 +62,15 @@ class AppStrings {
   String get clearAmountButton => 'Clear';
   String get backspaceButton => 'Back';
   String get confirmAndSaveOrder => 'Confirm & Save';
+  String get confirmGcashPayment => 'Confirm GCash Payment';
+  String gcashVerifyInstruction(String amountFormatted) =>
+      'Check that $amountFormatted arrived in the GCash app, then tap Confirm.';
+  String get gcashRefLabel => 'Last 4 digits of GCash Ref (Optional)';
+  String get gcashRefHint => 'e.g. 4821';
+  String get showGcashQrButton => 'Show GCash QR';
+  String get noGcashQrMessage =>
+      'No GCash QR code uploaded yet. Add one in Settings.';
+  String get gcashQrTitle => 'Scan to Pay with GCash';
   String get insufficientCashHint => 'Amount received is less than total';
 
   String orderCompletedTitle(String totalFormatted) =>
@@ -69,6 +80,51 @@ class AppStrings {
     String changeFormatted,
   ) =>
       'Done! Total: $totalFormatted · Change: $changeFormatted';
+
+  // Edit Registered Orders
+  String editingOrderTitle(String orderNumber) => 'Editing Order #$orderNumber';
+  String get editOrderButton => 'Edit Order';
+  String get cantEditPastDays => "Can't edit past days.";
+  String get newTag => 'New';
+  String get addedJustNow => 'Added just now';
+  String get originalTotalLabel => 'Original Total';
+  String get newTotalLabel => 'New Total';
+  String get differenceLabel => 'Difference';
+  String get noPriceChangeLabel => 'No price change';
+  String balanceDueLabel(String amountFormatted) =>
+      'Balance due: $amountFormatted';
+  String refundDueLabel(String amountFormatted) =>
+      'Refund due: $amountFormatted';
+  String get saveChangesButton => 'Save Changes';
+  String get cancelEditingButton => 'Cancel Editing';
+  String get confirmRefundButton => 'Confirm Refund';
+  String get discardEditConfirmTitle => 'Discard your changes?';
+  String get discardEditConfirmBody =>
+      'Your edits to this order will not be saved.';
+  String get noChangesToSave => 'No changes to save.';
+  String orderUpdatedFeedback(String orderNumber) =>
+      'Order #$orderNumber updated!';
+  String orderRefundedFeedback(String orderNumber, String amountFormatted) =>
+      'Order #$orderNumber updated · Refunded $amountFormatted';
+  String get refundDialogTitle => 'Confirm Refund';
+  String refundMethodInstruction(String amountFormatted) =>
+      'Choose how to refund $amountFormatted to the customer.';
+  String get editedBadge => 'Edited';
+  String get historySectionTitle => 'History';
+  String get paymentsSectionTitle => 'Payments';
+  String get refundLabel => 'Refund';
+
+  // Simple GCash QR Settings
+  String get settingsTitle => 'Settings';
+  String get gcashQrSettingsTitle => 'GCash QR Code';
+  String get gcashQrSettingsSubtitle =>
+      'Upload your GCash QR image so customers can scan it during checkout.';
+  String get uploadGcashQrButton => 'Upload GCash QR';
+  String get replaceGcashQrButton => 'Replace QR Image';
+  String get removeGcashQrButton => 'Remove QR';
+  String get gcashQrSavedFeedback => 'GCash QR image saved.';
+  String get gcashQrRemovedFeedback => 'GCash QR image removed.';
+  String get gcashQrEmptyNote => 'No QR image uploaded yet (optional).';
 
   // Menu Management
   String get menuTitle => 'Menu';

@@ -99,6 +99,11 @@ class InventoryNotifier extends Notifier<List<InventoryItem>> {
     final updated = await _repo.deductForMeals(mealQuantities);
     state = List.of(updated);
   }
+
+  Future<void> applyMealDeltas(Map<Meal, int> mealDeltas) async {
+    final updated = await _repo.applyMealDeltas(mealDeltas);
+    state = List.of(updated);
+  }
 }
 
 final inventoryProvider =
@@ -117,8 +122,39 @@ class OrdersNotifier extends Notifier<List<CompletedOrder>> {
     await _repo.saveOrder(order);
     state = [order, ...state];
   }
+
+  Future<void> updateOrder(CompletedOrder order) async {
+    await _repo.updateOrder(order);
+    state = [
+      for (final existing in state)
+        if (existing.id == order.id) order else existing,
+    ];
+  }
+
+  int nextOrderNumber() {
+    var maxNum = 100;
+    for (final order in state) {
+      final parsed = order.orderNumber ?? int.tryParse(order.displayNumber);
+      if (parsed != null && parsed > maxNum) {
+        maxNum = parsed;
+      }
+    }
+    return maxNum + 1;
+  }
 }
 
 final ordersProvider = NotifierProvider<OrdersNotifier, List<CompletedOrder>>(
   OrdersNotifier.new,
+);
+
+/// Optional uploaded GCash QR image path (stored in memory for this UI phase).
+class GcashQrPathNotifier extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void setPath(String? path) => state = path;
+}
+
+final gcashQrPathProvider = NotifierProvider<GcashQrPathNotifier, String?>(
+  GcashQrPathNotifier.new,
 );

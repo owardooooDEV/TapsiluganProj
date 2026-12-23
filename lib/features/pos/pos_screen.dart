@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/confirm_dialog.dart';
 import '../../core/widgets/currency_formatter.dart';
 import '../../core/widgets/feedback_banner.dart';
 import '../../core/widgets/labeled_action_button.dart';
 import '../../data/models/meal.dart';
+import '../../data/models/order.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../orders/order_history_screen.dart';
 import 'payment_sheet.dart';
@@ -17,10 +19,14 @@ class PosScreen extends ConsumerWidget {
   final VoidCallback? onOpenPastOrders;
   final VoidCallback? onOpenInventory;
 
+  /// When true, this screen was pushed from Order History to edit an order.
+  final bool isEditingRoute;
+
   const PosScreen({
     super.key,
     this.onOpenPastOrders,
     this.onOpenInventory,
+    this.isEditingRoute = false,
   });
 
   @override
@@ -30,6 +36,9 @@ class PosScreen extends ConsumerWidget {
     final meals = ref.watch(menuProvider);
     final inventory = ref.watch(inventoryProvider);
     final posController = ref.read(posControllerProvider.notifier);
+
+    final isEditing = isEditingRoute && posState.isEditing;
+    final editingOrder = posState.editingOrder;
 
     final lowStockCount = inventory
         .where((i) => i.isLowStock || i.isOutOfStock)
@@ -42,27 +51,77 @@ class PosScreen extends ConsumerWidget {
             .toList();
 
     final double cartTotal = posController.calculateCartTotal(meals);
+    final double originalTotal = editingOrder?.totalAmount ?? 0;
+    final double difference = cartTotal - originalTotal;
 
-    return Scaffold(
+    Future<void> handleCancelEditing() async {
+      if (posState.hasEditChanges) {
+        final confirmed = await showConfirmDialog(
+          context: context,
+          title: strings.discardEditConfirmTitle,
+          message: strings.discardEditConfirmBody,
+          yesLabel: strings.yesButton,
+          noLabel: strings.noButton,
+        );
+        if (!confirmed) return;
+      }
+      posController.cancelEditing();
+      if (context.mounted && Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
+    }
+
+    final scaffold = Scaffold(
       appBar: AppBar(
-        title: Text(strings.posTitle),
+        automaticallyImplyLeading: !isEditing,
+        title: isEditing
+            ? Text(strings.editingOrderTitle(editingOrder!.displayNumber))
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Image.asset(
+                    'assets/images/meals/header image.png',
+                    height: 54,
+                    fit: BoxFit.contain,
+                    semanticLabel: 'Yakimeshi Jameirene Tapsilogan',
+                  ),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text(
+                      strings.posTitle,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: AppTheme.spacingSm),
-            child: LabeledActionButton(
-              label: strings.pastOrdersButton,
-              icon: Icons.history,
-              variant: ActionButtonVariant.outlined,
-              onPressed: onOpenPastOrders ??
-                  () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const OrderHistoryScreen(),
-                      ),
-                    );
-                  },
+          if (isEditing)
+            Padding(
+              padding: const EdgeInsets.only(right: AppTheme.spacingSm),
+              child: LabeledActionButton(
+                label: strings.cancelEditingButton,
+                icon: Icons.close,
+                variant: ActionButtonVariant.outlined,
+                onPressed: handleCancelEditing,
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(right: AppTheme.spacingSm),
+              child: LabeledActionButton(
+                label: strings.pastOrdersButton,
+                icon: Icons.history,
+                variant: ActionButtonVariant.outlined,
+                onPressed: onOpenPastOrders ??
+                    () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const OrderHistoryScreen(),
+                        ),
+                      );
+                    },
+              ),
             ),
-          ),
         ],
       ),
       body: LayoutBuilder(
@@ -76,7 +135,7 @@ class PosScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Calm Low-Stock Banner
-              if (lowStockCount > 0)
+              if (!isEditing && lowStockCount > 0)
                 Material(
                   color: AppTheme.warningLight,
                   child: InkWell(
@@ -148,8 +207,11 @@ class PosScreen extends ConsumerWidget {
                   itemBuilder: (context, index) {
                     final meal = filteredMeals[index];
                     final qtyInCart = posState.cart[meal.id] ?? 0;
-                    final isOutOfStock =
-                        posController.isMealOutOfStock(meal, inventory);
+                    final isOutOfStock = posController.isMealOutOfStock(
+                      meal,
+                      inventory,
+                      allMeals: meals,
+                    );
 
                     return MealCard(
                       meal: meal,
@@ -188,15 +250,30 @@ class PosScreen extends ConsumerWidget {
                 _PhoneBottomOrderBar(
                   itemCount: posState.totalItemCount,
                   totalAmount: cartTotal,
-                  onViewOrder: () => _openOrderBottomSheet(context),
-                  onCompleteOrder: posState.isEmpty
-                      ? null
-                      : () => _completeOrderFromPhoneBar(
-                            context,
-                            ref,
-                            cartTotal,
-                            strings,
-                          ),
+                  isEditing: isEditing,
+                  difference: difference,
+                  hasEditChanges: posState.hasEditChanges,
+                  onViewOrder: () => _openOrderBottomSheet(
+                    context,
+                    isEditingRoute: isEditing,
+                  ),
+                  onCompleteOrder: isEditing
+                      ? (posState.hasEditChanges
+                          ? () => _saveEditFromPhoneBar(
+                                context,
+                                ref,
+                                difference,
+                                strings,
+                              )
+                          : null)
+                      : (posState.isEmpty
+                          ? null
+                          : () => _completeOrderFromPhoneBar(
+                                context,
+                                ref,
+                                cartTotal,
+                                strings,
+                              )),
                 ),
             ],
           );
@@ -218,12 +295,39 @@ class PosScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
-                child: const OrderPanel(),
+                child: OrderPanel(
+                  onOrderCompleted: isEditing
+                      ? () {
+                          if (Navigator.of(context).canPop()) {
+                            Navigator.of(context).pop();
+                          }
+                        }
+                      : null,
+                  onEditCancelled: isEditing
+                      ? () {
+                          if (Navigator.of(context).canPop()) {
+                            Navigator.of(context).pop();
+                          }
+                        }
+                      : null,
+                ),
               ),
             ],
           );
         },
       ),
+    );
+
+    if (!isEditing) return scaffold;
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          handleCancelEditing();
+        }
+      },
+      child: scaffold,
     );
   }
 
@@ -233,7 +337,10 @@ class PosScreen extends ConsumerWidget {
     return 2;
   }
 
-  void _openOrderBottomSheet(BuildContext context) {
+  void _openOrderBottomSheet(
+    BuildContext context, {
+    required bool isEditingRoute,
+  }) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -274,6 +381,21 @@ class PosScreen extends ConsumerWidget {
                       if (Navigator.of(sheetContext).canPop()) {
                         Navigator.of(sheetContext).pop();
                       }
+                      if (isEditingRoute &&
+                          context.mounted &&
+                          Navigator.of(context).canPop()) {
+                        Navigator.of(context).pop();
+                      }
+                    },
+                    onEditCancelled: () {
+                      if (Navigator.of(sheetContext).canPop()) {
+                        Navigator.of(sheetContext).pop();
+                      }
+                      if (isEditingRoute &&
+                          context.mounted &&
+                          Navigator.of(context).canPop()) {
+                        Navigator.of(context).pop();
+                      }
                     },
                   ),
                 ),
@@ -291,24 +413,86 @@ class PosScreen extends ConsumerWidget {
     double total,
     AppStrings strings,
   ) async {
-    final cashReceived = await PaymentSheet.show(
+    final payment = await PaymentSheet.show(
       context,
       totalAmount: total,
     );
-    if (cashReceived == null) return;
+    if (payment == null) return;
 
     final order = await ref
         .read(posControllerProvider.notifier)
-        .completeOrder(amountReceived: cashReceived);
+        .completeOrder(payment: payment);
 
     if (!context.mounted) return;
     final totalStr = formatPeso(order.totalAmount);
     final change = order.changeGiven ?? 0;
-    final message = change > 0
+    final message = (payment.method == PaymentMethod.cash && change > 0)
         ? strings.orderCompletedWithChange(totalStr, formatPeso(change))
         : strings.orderCompletedTitle(totalStr);
 
     showAppFeedback(context, message, isSuccess: true);
+  }
+
+  Future<void> _saveEditFromPhoneBar(
+    BuildContext context,
+    WidgetRef ref,
+    double difference,
+    AppStrings strings,
+  ) async {
+    final controller = ref.read(posControllerProvider.notifier);
+
+    if (difference > 0.005) {
+      final payment = await PaymentSheet.show(
+        context,
+        totalAmount: difference,
+        title: strings.balanceDueLabel(formatPeso(difference)),
+      );
+      if (payment == null) return;
+
+      final updated = await controller.saveOrderEdit(extraPayment: payment);
+      if (!context.mounted) return;
+      showAppFeedback(
+        context,
+        strings.orderUpdatedFeedback(updated.displayNumber),
+        isSuccess: true,
+      );
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
+    } else if (difference < -0.005) {
+      final refundAmount = difference.abs();
+      final method = await showRefundMethodDialog(
+        context,
+        refundAmount: refundAmount,
+        strings: strings,
+      );
+      if (method == null) return;
+
+      final updated = await controller.saveOrderEdit(refundMethod: method);
+      if (!context.mounted) return;
+      showAppFeedback(
+        context,
+        strings.orderRefundedFeedback(
+          updated.displayNumber,
+          formatPeso(refundAmount),
+        ),
+        isWarning: true,
+      );
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
+    } else {
+      final updated = await controller.saveOrderEdit();
+      if (!context.mounted) return;
+      showAppFeedback(
+        context,
+        strings.orderUpdatedFeedback(updated.displayNumber),
+        isSuccess: true,
+      );
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      }
+    }
   }
 }
 
@@ -401,12 +585,18 @@ class _FilterChipButton extends StatelessWidget {
 class _PhoneBottomOrderBar extends ConsumerWidget {
   final int itemCount;
   final double totalAmount;
+  final bool isEditing;
+  final double difference;
+  final bool hasEditChanges;
   final VoidCallback onViewOrder;
   final VoidCallback? onCompleteOrder;
 
   const _PhoneBottomOrderBar({
     required this.itemCount,
     required this.totalAmount,
+    required this.isEditing,
+    required this.difference,
+    required this.hasEditChanges,
     required this.onViewOrder,
     required this.onCompleteOrder,
   });
@@ -414,6 +604,8 @@ class _PhoneBottomOrderBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(appStringsProvider);
+    final isRefund = isEditing && difference < -0.005;
+    final isBalanceDue = isEditing && difference > 0.005;
 
     return Container(
       padding: const EdgeInsets.all(AppTheme.spacingSm),
@@ -430,6 +622,21 @@ class _PhoneBottomOrderBar extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (isEditing && (isBalanceDue || isRefund)) ...[
+            Text(
+              isRefund
+                  ? strings.refundDueLabel(formatPeso(difference.abs()))
+                  : strings.balanceDueLabel(formatPeso(difference)),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: isRefund ? AppTheme.warning : AppTheme.primary,
+                fontFeatures: AppTheme.tabularFigures,
+              ),
+            ),
+            const SizedBox(height: 6),
+          ],
           LabeledActionButton(
             label:
                 '${strings.viewOrder} (${strings.itemsCount(itemCount)}) ${formatPeso(totalAmount)}',
@@ -442,9 +649,17 @@ class _PhoneBottomOrderBar extends ConsumerWidget {
           if (onCompleteOrder != null) ...[
             const SizedBox(height: AppTheme.spacingXs),
             LabeledActionButton(
-              label: strings.completeOrder,
-              icon: Icons.check_circle_outline,
-              variant: ActionButtonVariant.success,
+              label: isEditing
+                  ? (isRefund
+                      ? strings.confirmRefundButton
+                      : strings.saveChangesButton)
+                  : strings.completeOrder,
+              icon: isRefund
+                  ? Icons.currency_exchange
+                  : Icons.check_circle_outline,
+              variant: isRefund
+                  ? ActionButtonVariant.warning
+                  : ActionButtonVariant.success,
               minHeight: AppTheme.primaryButtonHeight,
               expand: true,
               onPressed: onCompleteOrder,

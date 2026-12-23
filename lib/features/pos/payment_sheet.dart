@@ -1,27 +1,48 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/currency_formatter.dart';
 import '../../core/widgets/labeled_action_button.dart';
+import '../../data/models/order.dart';
+import '../settings/gcash_qr_settings_screen.dart';
 
-/// Modal sheet for confirming order completion and optionally calculating
-/// cash received & change using large, easy-to-tap buttons.
+/// Returned by [PaymentSheet.show] when staff confirms a payment.
+class PaymentResult {
+  final PaymentMethod method;
+  final double amountReceived;
+  final double changeGiven;
+  final String? gcashReference;
+
+  const PaymentResult({
+    required this.method,
+    required this.amountReceived,
+    required this.changeGiven,
+    this.gcashReference,
+  });
+}
+
+/// Modal sheet for confirming order payment (Cash or GCash).
+/// Cash keeps the number pad and change calculator.
+/// GCash hides the number pad and records exact amount with optional ref digits.
 class PaymentSheet extends ConsumerStatefulWidget {
   final double totalAmount;
+  final String? title;
 
   const PaymentSheet({
     super.key,
     required this.totalAmount,
+    this.title,
   });
 
-  /// Returns the cash amount received (or `totalAmount` if Exact / skipped),
-  /// or `null` if the user cancelled.
-  static Future<double?> show(
+  /// Returns a [PaymentResult], or `null` if the user cancelled.
+  static Future<PaymentResult?> show(
     BuildContext context, {
     required double totalAmount,
+    String? title,
   }) {
-    return showModalBottomSheet<double>(
+    return showModalBottomSheet<PaymentResult>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppTheme.surface,
@@ -31,7 +52,10 @@ class PaymentSheet extends ConsumerStatefulWidget {
         ),
         side: BorderSide(color: AppTheme.borderStrong, width: 2),
       ),
-      builder: (_) => PaymentSheet(totalAmount: totalAmount),
+      builder: (_) => PaymentSheet(
+        totalAmount: totalAmount,
+        title: title,
+      ),
     );
   }
 
@@ -40,7 +64,15 @@ class PaymentSheet extends ConsumerStatefulWidget {
 }
 
 class _PaymentSheetState extends ConsumerState<PaymentSheet> {
+  PaymentMethod _selectedMethod = PaymentMethod.cash;
   String _enteredDigits = '';
+  final TextEditingController _gcashRefController = TextEditingController();
+
+  @override
+  void dispose() {
+    _gcashRefController.dispose();
+    super.dispose();
+  }
 
   double get _enteredAmount {
     if (_enteredDigits.isEmpty) return 0;
@@ -49,7 +81,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
 
   bool get _hasEnteredCash => _enteredDigits.isNotEmpty;
 
-  bool get _canConfirm {
+  bool get _canConfirmCash {
     if (!_hasEnteredCash) return true; // Allows 1-tap save (exact cash)
     return _enteredAmount >= widget.totalAmount;
   }
@@ -99,6 +131,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
   Widget build(BuildContext context) {
     final strings = ref.watch(appStringsProvider);
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final formattedTotal = formatPeso(widget.totalAmount);
 
     return SafeArea(
       child: ConstrainedBox(
@@ -127,7 +160,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      strings.paymentSheetTitle,
+                      widget.title ?? strings.paymentSheetTitle,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
@@ -139,120 +172,432 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                   ),
                 ],
               ),
-              const SizedBox(height: AppTheme.spacingMd),
+              const SizedBox(height: AppTheme.spacingSm),
 
-              // Amount Due & Change Summary Box
-              Container(
-                padding: const EdgeInsets.all(AppTheme.spacingMd),
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceMuted,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                  border: Border.all(
-                    color: AppTheme.borderStrong,
-                    width: AppTheme.borderWidth,
+              // Cash / GCash Selector
+              _PaymentMethodSelector(
+                selectedMethod: _selectedMethod,
+                cashLabel: strings.cashMethod,
+                gcashLabel: strings.gcashMethod,
+                onSelect: (method) => setState(() => _selectedMethod = method),
+              ),
+              const SizedBox(height: AppTheme.spacingSm),
+
+              if (_selectedMethod == PaymentMethod.cash) ...[
+                // Amount Due & Change Summary Box
+                Container(
+                  padding: const EdgeInsets.all(AppTheme.spacingSm),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surfaceMuted,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                    border: Border.all(
+                      color: AppTheme.borderStrong,
+                      width: AppTheme.borderWidth,
+                    ),
+                  ),
+                  child: Column(
+                    children: [
+                      _SummaryRow(
+                        label: strings.amountDueLabel,
+                        value: formattedTotal,
+                        valueColor: AppTheme.primary,
+                        valueFontSize: 26,
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: Divider(),
+                      ),
+                      _SummaryRow(
+                        label: strings.amountReceivedLabel,
+                        value: _hasEnteredCash
+                            ? formatPeso(_enteredAmount)
+                            : formattedTotal,
+                        valueColor: AppTheme.ink,
+                        valueFontSize: 22,
+                      ),
+                      const SizedBox(height: 6),
+                      _SummaryRow(
+                        label: strings.changeLabel,
+                        value: formatPeso(_change),
+                        valueColor: (_hasEnteredCash &&
+                                _enteredAmount < widget.totalAmount)
+                            ? AppTheme.warning
+                            : AppTheme.success,
+                        valueFontSize: 38,
+                        labelFontSize: 22,
+                      ),
+                      if (_hasEnteredCash &&
+                          _enteredAmount < widget.totalAmount) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          strings.insufficientCashHint,
+                          style: const TextStyle(
+                            color: AppTheme.warning,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-                child: Column(
+                const SizedBox(height: AppTheme.spacingSm),
+
+                // Quick Peso Bills + Exact Amount
+                Wrap(
+                  spacing: AppTheme.spacingXs,
+                  runSpacing: AppTheme.spacingXs,
                   children: [
-                    _SummaryRow(
-                      label: strings.amountDueLabel,
-                      value: formatPeso(widget.totalAmount),
-                      valueColor: AppTheme.primary,
-                      valueFontSize: 26,
+                    _QuickBillChip(
+                      label: strings.exactAmountButton,
+                      isHighlighted: true,
+                      onTap: _setExactAmount,
                     ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 10),
-                      child: Divider(),
+                    for (final bill in const [100, 200, 500, 1000])
+                      _QuickBillChip(
+                        label: '₱$bill',
+                        onTap: () => _setQuickBill(bill),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: AppTheme.spacingSm),
+
+                // Large 4x3 Number Pad
+                _NumberPad(
+                  clearLabel: strings.clearAmountButton,
+                  backspaceLabel: strings.backspaceButton,
+                  onDigit: _appendDigit,
+                  onClear: _clear,
+                  onBackspace: _backspace,
+                ),
+                const SizedBox(height: AppTheme.spacingMd),
+
+                // Confirm & Save CTA
+                LabeledActionButton(
+                  label: strings.confirmAndSaveOrder,
+                  icon: Icons.check_circle_outline,
+                  variant: ActionButtonVariant.success,
+                  minHeight: AppTheme.primaryButtonHeight,
+                  expand: true,
+                  onPressed: _canConfirmCash
+                      ? () {
+                          final paid = _hasEnteredCash
+                              ? _enteredAmount
+                              : widget.totalAmount;
+                          final change = (paid - widget.totalAmount)
+                              .clamp(0.0, double.infinity);
+                          Navigator.of(context).pop(
+                            PaymentResult(
+                              method: PaymentMethod.cash,
+                              amountReceived: paid,
+                              changeGiven: change,
+                            ),
+                          );
+                        }
+                      : null,
+                ),
+              ] else ...[
+                // GCash View (no number pad, exact amount only)
+                Container(
+                  padding: const EdgeInsets.all(AppTheme.spacingMd),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surfaceMuted,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                    border: Border.all(
+                      color: AppTheme.borderStrong,
+                      width: AppTheme.borderWidth,
                     ),
-                    _SummaryRow(
-                      label: strings.amountReceivedLabel,
-                      value: _hasEnteredCash
-                          ? formatPeso(_enteredAmount)
-                          : formatPeso(widget.totalAmount),
-                      valueColor: AppTheme.ink,
-                      valueFontSize: 22,
-                    ),
-                    const SizedBox(height: 10),
-                    _SummaryRow(
-                      label: strings.changeLabel,
-                      value: formatPeso(_change),
-                      valueColor: (_hasEnteredCash &&
-                              _enteredAmount < widget.totalAmount)
-                          ? AppTheme.warning
-                          : AppTheme.success,
-                      valueFontSize: 42,
-                      labelFontSize: 22,
-                    ),
-                    if (_hasEnteredCash &&
-                        _enteredAmount < widget.totalAmount) ...[
-                      const SizedBox(height: 8),
+                  ),
+                  child: Column(
+                    children: [
                       Text(
-                        strings.insufficientCashHint,
+                        strings.amountDueLabel,
                         style: const TextStyle(
-                          color: AppTheme.warning,
-                          fontSize: 18,
+                          fontSize: 19,
                           fontWeight: FontWeight.w700,
+                          color: AppTheme.inkMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        formattedTotal,
+                        style: const TextStyle(
+                          fontSize: 44,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.primary,
+                          fontFeatures: AppTheme.tabularFigures,
+                        ),
+                      ),
+                      const SizedBox(height: AppTheme.spacingSm),
+                      Container(
+                        padding: const EdgeInsets.all(AppTheme.spacingSm),
+                        decoration: BoxDecoration(
+                          color: AppTheme.warningLight,
+                          borderRadius:
+                              BorderRadius.circular(AppTheme.radiusSm),
+                          border: Border.all(
+                            color: AppTheme.warning,
+                            width: AppTheme.borderWidth,
+                          ),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(
+                              Icons.verified_user_outlined,
+                              color: AppTheme.warning,
+                              size: 26,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                strings.gcashVerifyInstruction(formattedTotal),
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.warning,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppTheme.spacingSm),
-
-              // Quick Peso Bills + Exact Amount
-              Wrap(
-                spacing: AppTheme.spacingXs,
-                runSpacing: AppTheme.spacingXs,
-                children: [
-                  _QuickBillChip(
-                    label: strings.exactAmountButton,
-                    isHighlighted: true,
-                    onTap: _setExactAmount,
                   ),
-                  for (final bill in const [100, 200, 500, 1000])
-                    _QuickBillChip(
-                      label: '₱$bill',
-                      onTap: () => _setQuickBill(bill),
-                    ),
-                ],
-              ),
-              const SizedBox(height: AppTheme.spacingSm),
+                ),
+                const SizedBox(height: AppTheme.spacingMd),
 
-              // Large 4x3 Number Pad
-              _NumberPad(
-                clearLabel: strings.clearAmountButton,
-                backspaceLabel: strings.backspaceButton,
-                onDigit: _appendDigit,
-                onClear: _clear,
-                onBackspace: _backspace,
-              ),
+                // Optional GCash last 4 digits reference field
+                Text(
+                  strings.gcashRefLabel,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.ink,
+                  ),
+                ),
+                const SizedBox(height: AppTheme.spacingXs),
+                TextField(
+                  controller: _gcashRefController,
+                  keyboardType: TextInputType.number,
+                  maxLength: 4,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: AppTheme.tabularFigures,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: strings.gcashRefHint,
+                    counterText: '',
+                    filled: true,
+                    fillColor: AppTheme.surface,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 16,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                      borderSide: const BorderSide(
+                        color: AppTheme.borderStrong,
+                        width: AppTheme.borderWidth,
+                      ),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                      borderSide: const BorderSide(
+                        color: AppTheme.borderStrong,
+                        width: AppTheme.borderWidth,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                      borderSide: const BorderSide(
+                        color: AppTheme.primary,
+                        width: 2,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppTheme.spacingSm),
+
+                // Optional Show GCash QR button
+                LabeledActionButton(
+                  label: strings.showGcashQrButton,
+                  icon: Icons.qr_code_2,
+                  variant: ActionButtonVariant.outlined,
+                  minHeight: AppTheme.minTouchTarget,
+                  expand: true,
+                  onPressed: () => showGcashQrDialog(context, ref),
+                ),
+                const SizedBox(height: AppTheme.spacingMd),
+
+                // Confirm GCash Payment CTA
+                LabeledActionButton(
+                  label: strings.confirmGcashPayment,
+                  icon: Icons.check_circle_outline,
+                  variant: ActionButtonVariant.success,
+                  minHeight: AppTheme.primaryButtonHeight,
+                  expand: true,
+                  onPressed: () {
+                    final rawRef = _gcashRefController.text.trim();
+                    Navigator.of(context).pop(
+                      PaymentResult(
+                        method: PaymentMethod.gcash,
+                        amountReceived: widget.totalAmount,
+                        changeGiven: 0,
+                        gcashReference: rawRef.isEmpty ? null : rawRef,
+                      ),
+                    );
+                  },
+                ),
+              ],
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: AppTheme.spacingSm),
-
-              // Confirm & Save CTA (always pinned & visible)
-              LabeledActionButton(
-                label: strings.confirmAndSaveOrder,
-                icon: Icons.check_circle_outline,
-                variant: ActionButtonVariant.success,
-                minHeight: AppTheme.primaryButtonHeight,
-                expand: true,
-                onPressed: _canConfirm
-                    ? () {
-                        final paid = _hasEnteredCash
-                            ? _enteredAmount
-                            : widget.totalAmount;
-                        Navigator.of(context).pop(paid);
-                      }
-                    : null,
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Modal dialog for confirming a refund when editing an order lowers its total.
+/// Records the chosen method (Cash or GCash).
+Future<PaymentMethod?> showRefundMethodDialog(
+  BuildContext context, {
+  required double refundAmount,
+  required AppStrings strings,
+}) {
+  return showDialog<PaymentMethod>(
+    context: context,
+    barrierDismissible: true,
+    builder: (dialogContext) {
+      PaymentMethod selected = PaymentMethod.cash;
+      return StatefulBuilder(
+        builder: (context, setState) {
+          final formatted = formatPeso(refundAmount);
+          return AlertDialog(
+            title: Text(strings.refundDialogTitle),
+            content: SizedBox(
+              width: 360,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(AppTheme.spacingMd),
+                    decoration: BoxDecoration(
+                      color: AppTheme.warningLight,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                      border: Border.all(
+                        color: AppTheme.warning,
+                        width: AppTheme.borderWidth,
+                      ),
+                    ),
+                    child: Text(
+                      strings.refundDueLabel(formatted),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.warning,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppTheme.spacingSm),
+                  Text(
+                    strings.refundMethodInstruction(formatted),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      color: AppTheme.ink,
+                    ),
+                  ),
+                  const SizedBox(height: AppTheme.spacingMd),
+                  _PaymentMethodSelector(
+                    selectedMethod: selected,
+                    cashLabel: strings.cashMethod,
+                    gcashLabel: strings.gcashMethod,
+                    onSelect: (m) => setState(() => selected = m),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              Row(
+                children: [
+                  Expanded(
+                    child: LabeledActionButton(
+                      label: strings.cancelButton,
+                      variant: ActionButtonVariant.outlined,
+                      minHeight: AppTheme.primaryButtonHeight,
+                      onPressed: () => Navigator.of(dialogContext).pop(null),
+                    ),
+                  ),
+                  const SizedBox(width: AppTheme.spacingSm),
+                  Expanded(
+                    child: LabeledActionButton(
+                      label: strings.confirmRefundButton,
+                      variant: ActionButtonVariant.warning,
+                      minHeight: AppTheme.primaryButtonHeight,
+                      onPressed: () =>
+                          Navigator.of(dialogContext).pop(selected),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
+}
+
+class _PaymentMethodSelector extends StatelessWidget {
+  final PaymentMethod selectedMethod;
+  final String cashLabel;
+  final String gcashLabel;
+  final ValueChanged<PaymentMethod> onSelect;
+
+  const _PaymentMethodSelector({
+    required this.selectedMethod,
+    required this.cashLabel,
+    required this.gcashLabel,
+    required this.onSelect,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: LabeledActionButton(
+            label: cashLabel,
+            icon: Icons.payments_outlined,
+            variant: selectedMethod == PaymentMethod.cash
+                ? ActionButtonVariant.primary
+                : ActionButtonVariant.outlined,
+            minHeight: AppTheme.minTouchTarget,
+            onPressed: () => onSelect(PaymentMethod.cash),
+          ),
+        ),
+        const SizedBox(width: AppTheme.spacingSm),
+        Expanded(
+          child: LabeledActionButton(
+            label: gcashLabel,
+            icon: Icons.phone_android_outlined,
+            variant: selectedMethod == PaymentMethod.gcash
+                ? ActionButtonVariant.primary
+                : ActionButtonVariant.outlined,
+            minHeight: AppTheme.minTouchTarget,
+            onPressed: () => onSelect(PaymentMethod.gcash),
+          ),
+        ),
+      ],
     );
   }
 }

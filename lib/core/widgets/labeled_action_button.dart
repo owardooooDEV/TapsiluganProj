@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 
-enum ActionButtonVariant { primary, secondary, success, danger, outlined }
+enum ActionButtonVariant { primary, secondary, success, warning, danger, outlined }
 
 /// High-contrast, accessible button with a mandatory text label.
 /// Enforces >= 56dp touch height (or 64dp for primary emphasis).
@@ -40,6 +40,11 @@ class LabeledActionButton extends StatelessWidget {
           AppTheme.success,
           Colors.white,
           AppTheme.success,
+        ),
+      ActionButtonVariant.warning => (
+          AppTheme.warning,
+          Colors.white,
+          AppTheme.warning,
         ),
       ActionButtonVariant.danger => (
           AppTheme.danger,

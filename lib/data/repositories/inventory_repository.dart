@@ -18,4 +18,8 @@ abstract class InventoryRepository {
 
   /// Deducts all linked ingredients for a completed order.
   Future<List<InventoryItem>> deductForMeals(Map<Meal, int> mealQuantities);
+
+  /// Applies signed meal quantity deltas to inventory:
+  /// positive deducts ingredients, negative returns them to stock.
+  Future<List<InventoryItem>> applyMealDeltas(Map<Meal, int> mealDeltas);
 }

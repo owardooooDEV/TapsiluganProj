@@ -79,10 +79,17 @@ class InMemoryInventoryRepository implements InventoryRepository {
   @override
   Future<List<InventoryItem>> deductForMeals(
     Map<Meal, int> mealQuantities,
+  ) =>
+      applyMealDeltas(mealQuantities);
+
+  @override
+  Future<List<InventoryItem>> applyMealDeltas(
+    Map<Meal, int> mealDeltas,
   ) async {
-    for (final entry in mealQuantities.entries) {
+    for (final entry in mealDeltas.entries) {
       final meal = entry.key;
       final count = entry.value;
+      if (count == 0) continue;
       for (final ingredient in meal.ingredients) {
         final index = _items.indexWhere(
           (i) => i.id == ingredient.inventoryItemId,
@@ -114,6 +121,17 @@ class InMemoryOrderRepository implements OrderRepository {
   @override
   Future<CompletedOrder> saveOrder(CompletedOrder order) async {
     _orders.insert(0, order);
+    return order;
+  }
+
+  @override
+  Future<CompletedOrder> updateOrder(CompletedOrder order) async {
+    final index = _orders.indexWhere((o) => o.id == order.id);
+    if (index != -1) {
+      _orders[index] = order;
+    } else {
+      _orders.insert(0, order);
+    }
     return order;
   }
 }

@@ -7,6 +7,7 @@ import '../../core/widgets/labeled_action_button.dart';
 import '../../data/models/order.dart';
 import '../../data/repositories/repository_providers.dart';
 import '../orders/order_history_screen.dart';
+import '../settings/gcash_qr_settings_screen.dart';
 
 class SummaryScreen extends ConsumerWidget {
   const SummaryScreen({super.key});
@@ -16,6 +17,7 @@ class SummaryScreen extends ConsumerWidget {
     final strings = ref.watch(appStringsProvider);
     final orders = ref.watch(ordersProvider);
     final inventory = ref.watch(inventoryProvider);
+    final qrPath = ref.watch(gcashQrPathProvider);
     final now = DateTime.now();
     final todayKey = DateTime(now.year, now.month, now.day);
 
@@ -35,6 +37,10 @@ class SummaryScreen extends ConsumerWidget {
     final todayOrders = byDay[todayKey] ?? const [];
     final double todaySales =
         todayOrders.fold<double>(0, (sum, o) => sum + o.totalAmount);
+    final double todayCash =
+        todayOrders.fold<double>(0, (sum, o) => sum + o.cashPaid);
+    final double todayGcash =
+        todayOrders.fold<double>(0, (sum, o) => sum + o.gcashPaid);
     final double todayCost =
         todayOrders.fold<double>(0, (sum, o) => sum + o.totalCost);
     final double todayProfit = todaySales - todayCost;
@@ -90,7 +96,24 @@ class SummaryScreen extends ConsumerWidget {
                   value: formatPeso(todaySales),
                   color: AppTheme.ink,
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 6),
+                Padding(
+                  padding: const EdgeInsets.only(left: 16),
+                  child: Column(
+                    children: [
+                      _SubMetricRow(
+                        label: strings.cashMethod,
+                        value: formatPeso(todayCash),
+                      ),
+                      const SizedBox(height: 4),
+                      _SubMetricRow(
+                        label: strings.gcashMethod,
+                        value: formatPeso(todayGcash),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
                 _MetricRow(
                   label: strings.costLabel,
                   value: formatPeso(todayCost),
@@ -135,7 +158,7 @@ class SummaryScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AppTheme.spacingLg),
 
-          // Last 7 Days List (plain text rows)
+          // Last 7 Days List (plain text rows with Cash / GCash split)
           Text(
             strings.last7DaysTitle,
             style: Theme.of(context).textTheme.titleLarge,
@@ -191,6 +214,63 @@ class SummaryScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppTheme.spacingSm),
           ],
+          const SizedBox(height: AppTheme.spacingMd),
+
+          // Simple optional GCash QR Settings link
+          Card(
+            child: InkWell(
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const GcashQrSettingsScreen(),
+                  ),
+                );
+              },
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              child: Container(
+                constraints: const BoxConstraints(
+                  minHeight: AppTheme.minTouchTarget,
+                ),
+                padding: const EdgeInsets.all(AppTheme.spacingMd),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.qr_code_2,
+                      size: 30,
+                      color: AppTheme.primary,
+                    ),
+                    const SizedBox(width: AppTheme.spacingSm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${strings.settingsTitle} · ${strings.gcashQrSettingsTitle}',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            qrPath == null
+                                ? strings.gcashQrEmptyNote
+                                : strings.replaceGcashQrButton,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              color: AppTheme.inkMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right,
+                      size: 28,
+                      color: AppTheme.inkMuted,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -240,6 +320,42 @@ class _MetricRow extends StatelessWidget {
   }
 }
 
+class _SubMetricRow extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _SubMetricRow({
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: AppTheme.inkMuted,
+          ),
+        ),
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.w700,
+            color: AppTheme.inkMuted,
+            fontFeatures: AppTheme.tabularFigures,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _SevenDayRow extends StatelessWidget {
   final String dayLabel;
   final List<CompletedOrder> orders;
@@ -256,6 +372,8 @@ class _SevenDayRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sales = orders.fold<double>(0, (sum, o) => sum + o.totalAmount);
+    final cash = orders.fold<double>(0, (sum, o) => sum + o.cashPaid);
+    final gcash = orders.fold<double>(0, (sum, o) => sum + o.gcashPaid);
     final cost = orders.fold<double>(0, (sum, o) => sum + o.totalCost);
     final profit = sales - cost;
 
@@ -268,14 +386,29 @@ class _SevenDayRow extends StatelessWidget {
           vertical: 14,
         ),
         alignment: Alignment.centerLeft,
-        child: Text(
-          '$dayLabel · ${strings.ordersCountLabel(orders.length)} · ${strings.salesLabel} ${formatPeso(sales)} · ${strings.profitLabel} ${formatPeso(profit)}',
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: AppTheme.ink,
-            fontFeatures: AppTheme.tabularFigures,
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '$dayLabel · ${strings.ordersCountLabel(orders.length)} · ${strings.salesLabel} ${formatPeso(sales)} · ${strings.profitLabel} ${formatPeso(profit)}',
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.ink,
+                fontFeatures: AppTheme.tabularFigures,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '${strings.cashMethod} ${formatPeso(cash)} · ${strings.gcashMethod} ${formatPeso(gcash)}',
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.inkMuted,
+                fontFeatures: AppTheme.tabularFigures,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -298,6 +431,8 @@ class _PastDayCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sales = orders.fold<double>(0, (sum, o) => sum + o.totalAmount);
+    final cash = orders.fold<double>(0, (sum, o) => sum + o.cashPaid);
+    final gcash = orders.fold<double>(0, (sum, o) => sum + o.gcashPaid);
     final cost = orders.fold<double>(0, (sum, o) => sum + o.totalCost);
     final profit = sales - cost;
 
@@ -324,6 +459,16 @@ class _PastDayCard extends StatelessWidget {
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
                         color: AppTheme.success,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${strings.cashMethod} ${formatPeso(cash)} · ${strings.gcashMethod} ${formatPeso(gcash)}',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.inkMuted,
                         fontFeatures: AppTheme.tabularFigures,
                       ),
                     ),
