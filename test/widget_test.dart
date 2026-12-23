@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tapsihan_pos/app.dart';
+import 'package:tapsihan_pos/features/pos/payment_sheet.dart';
 
 void main() {
   testWidgets(
@@ -38,6 +39,22 @@ void main() {
       await tester.tap(find.text('Complete Order'));
       await tester.pumpAndSettle();
 
+      // Amount Received should default to ₱0 (not pre-filled with ₱95)
+      expect(
+        find.descendant(
+          of: find.byType(PaymentSheet),
+          matching: find.text('₱95'),
+        ),
+        findsOneWidget,
+      ); // Only Amount Due shows ₱95
+      expect(
+        find.descendant(
+          of: find.byType(PaymentSheet),
+          matching: find.text('₱0'),
+        ),
+        findsNWidgets(2),
+      ); // Amount Received & Change
+
       await tester.tap(find.text('₱100'));
       await tester.pumpAndSettle();
       expect(find.text('₱5'), findsOneWidget);
@@ -58,6 +75,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('23 servings'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('35 pcs'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text('35 pcs'), findsOneWidget);
 
       // 4. Switch to Menu tab at 150% scale

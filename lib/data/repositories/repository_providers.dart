@@ -1,11 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/inventory_item.dart';
+import '../models/inventory_transaction.dart';
 import '../models/meal.dart';
 import '../models/order.dart';
 import 'in_memory_repositories.dart';
 import 'inventory_repository.dart';
+import 'inventory_transaction_repository.dart';
 import 'menu_repository.dart';
-import 'mock_seed_data.dart';
 import 'order_repository.dart';
 
 // ---------------------------------------------------------------------------
@@ -23,12 +24,17 @@ final orderRepositoryProvider = Provider<OrderRepository>(
   (ref) => InMemoryOrderRepository(),
 );
 
+final inventoryTransactionRepositoryProvider =
+    Provider<InventoryTransactionRepository>(
+  (ref) => InMemoryInventoryTransactionRepository(),
+);
+
 // ---------------------------------------------------------------------------
 // Shared Feature State Notifiers
 // ---------------------------------------------------------------------------
 class MenuNotifier extends Notifier<List<Meal>> {
   @override
-  List<Meal> build() => List.of(MockSeedData.initialMeals());
+  List<Meal> build() => List.of(_repo.itemsSync);
 
   MenuRepository get _repo => ref.read(menuRepositoryProvider);
 
@@ -57,7 +63,7 @@ final menuProvider = NotifierProvider<MenuNotifier, List<Meal>>(
 
 class InventoryNotifier extends Notifier<List<InventoryItem>> {
   @override
-  List<InventoryItem> build() => List.of(MockSeedData.initialInventory());
+  List<InventoryItem> build() => List.of(_repo.itemsSync);
 
   InventoryRepository get _repo => ref.read(inventoryRepositoryProvider);
 
@@ -84,6 +90,7 @@ class InventoryNotifier extends Notifier<List<InventoryItem>> {
     required double delta,
     String? reason,
   }) async {
+    final before = state.where((i) => i.id == itemId).firstOrNull;
     final updated = await _repo.adjustStock(
       itemId: itemId,
       delta: delta,
@@ -93,11 +100,79 @@ class InventoryNotifier extends Notifier<List<InventoryItem>> {
       for (final i in state)
         if (i.id == itemId) updated else i,
     ];
+    if (before != null) {
+      final actualDelta = updated.quantity - before.quantity;
+      if (actualDelta.abs() > 0.0001) {
+        final now = DateTime.now();
+        await ref.read(inventoryTransactionsProvider.notifier).record([
+          InventoryTransaction(
+            id: 'invtx_${now.microsecondsSinceEpoch}_$itemId',
+            createdAt: now,
+            inventoryItemId: itemId,
+            itemName: updated.name,
+            unit: updated.unit,
+            delta: actualDelta,
+            previousQuantity: before.quantity,
+            newQuantity: updated.quantity,
+            type: InventoryTransactionType.manualAdjustment,
+            note: reason,
+          ),
+        ]);
+      }
+    }
   }
 
-  Future<void> deductForMeals(Map<Meal, int> mealQuantities) async {
+  Future<void> deductForMeals(
+    Map<Meal, int> mealQuantities, {
+    String? orderId,
+  }) async {
+    final previousById = {for (final i in state) i.id: i};
+    final mealNamesByItemId = <String, List<String>>{};
+
+    for (final entry in mealQuantities.entries) {
+      final meal = entry.key;
+      final count = entry.value;
+      if (count <= 0) continue;
+      final label = '${meal.name} ×$count';
+      for (final ingredient in meal.ingredients) {
+        mealNamesByItemId
+            .putIfAbsent(ingredient.inventoryItemId, () => [])
+            .add(label);
+      }
+    }
+
     final updated = await _repo.deductForMeals(mealQuantities);
     state = List.of(updated);
+
+    final now = DateTime.now();
+    final txs = <InventoryTransaction>[];
+    var seq = 0;
+    for (final nextItem in updated) {
+      final prevItem = previousById[nextItem.id];
+      if (prevItem == null) continue;
+      final delta = nextItem.quantity - prevItem.quantity;
+      if (delta.abs() <= 0.0001) continue;
+      final usedIn = mealNamesByItemId[nextItem.id]?.join(', ');
+      txs.add(
+        InventoryTransaction(
+          id: 'invtx_${now.microsecondsSinceEpoch}_${seq++}_${nextItem.id}',
+          createdAt: now,
+          inventoryItemId: nextItem.id,
+          itemName: nextItem.name,
+          unit: nextItem.unit,
+          delta: delta,
+          previousQuantity: prevItem.quantity,
+          newQuantity: nextItem.quantity,
+          type: InventoryTransactionType.orderDeduction,
+          orderId: orderId,
+          note: usedIn,
+        ),
+      );
+    }
+
+    if (txs.isNotEmpty) {
+      await ref.read(inventoryTransactionsProvider.notifier).record(txs);
+    }
   }
 
   Future<void> applyMealDeltas(Map<Meal, int> mealDeltas) async {
@@ -113,8 +188,7 @@ final inventoryProvider =
 
 class OrdersNotifier extends Notifier<List<CompletedOrder>> {
   @override
-  List<CompletedOrder> build() =>
-      List.of(MockSeedData.initialOrders(DateTime.now()));
+  List<CompletedOrder> build() => List.of(_repo.itemsSync);
 
   OrderRepository get _repo => ref.read(orderRepositoryProvider);
 
@@ -157,4 +231,24 @@ class GcashQrPathNotifier extends Notifier<String?> {
 
 final gcashQrPathProvider = NotifierProvider<GcashQrPathNotifier, String?>(
   GcashQrPathNotifier.new,
+);
+
+class InventoryTransactionsNotifier
+    extends Notifier<List<InventoryTransaction>> {
+  @override
+  List<InventoryTransaction> build() => List.of(_repo.itemsSync);
+
+  InventoryTransactionRepository get _repo =>
+      ref.read(inventoryTransactionRepositoryProvider);
+
+  Future<void> record(List<InventoryTransaction> transactions) async {
+    if (transactions.isEmpty) return;
+    await _repo.recordTransactions(transactions);
+    state = [...transactions, ...state];
+  }
+}
+
+final inventoryTransactionsProvider = NotifierProvider<
+    InventoryTransactionsNotifier, List<InventoryTransaction>>(
+  InventoryTransactionsNotifier.new,
 );

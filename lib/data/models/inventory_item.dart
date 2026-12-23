@@ -52,4 +52,29 @@ class InventoryItem {
       costPerUnit: costPerUnit ?? this.costPerUnit,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'quantity': quantity,
+        'unit': unit.name,
+        'lowStockThreshold': lowStockThreshold,
+        'costPerUnit': costPerUnit,
+      };
+
+  factory InventoryItem.fromJson(Map<String, dynamic> json) {
+    final unitName = json['unit'] as String;
+    final unit = StockUnit.values.firstWhere(
+      (u) => u.name == unitName,
+      orElse: () => StockUnit.pcs,
+    );
+    return InventoryItem(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      quantity: (json['quantity'] as num).toDouble(),
+      unit: unit,
+      lowStockThreshold: (json['lowStockThreshold'] as num).toDouble(),
+      costPerUnit: (json['costPerUnit'] as num?)?.toDouble(),
+    );
+  }
 }

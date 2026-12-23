@@ -22,6 +22,27 @@ class OrderPayment {
   });
 
   bool get isRefund => amount < 0;
+
+  Map<String, dynamic> toJson() => {
+        'method': method.name,
+        'amount': amount,
+        'gcashReference': gcashReference,
+        'timestamp': timestamp.toIso8601String(),
+      };
+
+  factory OrderPayment.fromJson(Map<String, dynamic> json) {
+    final methodName = json['method'] as String? ?? 'cash';
+    final method = PaymentMethod.values.firstWhere(
+      (m) => m.name == methodName,
+      orElse: () => PaymentMethod.cash,
+    );
+    return OrderPayment(
+      method: method,
+      amount: (json['amount'] as num).toDouble(),
+      gcashReference: json['gcashReference'] as String?,
+      timestamp: DateTime.parse(json['timestamp'] as String),
+    );
+  }
 }
 
 /// Audit log entry recorded whenever a completed order is edited.
@@ -33,6 +54,18 @@ class OrderEditEntry {
     required this.timestamp,
     required this.description,
   });
+
+  Map<String, dynamic> toJson() => {
+        'timestamp': timestamp.toIso8601String(),
+        'description': description,
+      };
+
+  factory OrderEditEntry.fromJson(Map<String, dynamic> json) {
+    return OrderEditEntry(
+      timestamp: DateTime.parse(json['timestamp'] as String),
+      description: json['description'] as String,
+    );
+  }
 }
 
 class OrderLineItem {
@@ -66,6 +99,24 @@ class OrderLineItem {
       unitPrice: unitPrice ?? this.unitPrice,
       unitCost: unitCost ?? this.unitCost,
       quantity: quantity ?? this.quantity,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'mealId': mealId,
+        'mealName': mealName,
+        'unitPrice': unitPrice,
+        'unitCost': unitCost,
+        'quantity': quantity,
+      };
+
+  factory OrderLineItem.fromJson(Map<String, dynamic> json) {
+    return OrderLineItem(
+      mealId: json['mealId'] as String,
+      mealName: json['mealName'] as String,
+      unitPrice: (json['unitPrice'] as num).toDouble(),
+      unitCost: (json['unitCost'] as num).toDouble(),
+      quantity: (json['quantity'] as num).toInt(),
     );
   }
 }
@@ -163,6 +214,53 @@ class CompletedOrder {
       editLog: editLog ?? this.editLog,
       amountReceived: amountReceived ?? this.amountReceived,
       changeGiven: changeGiven ?? this.changeGiven,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'orderNumber': orderNumber,
+        'createdAt': createdAt.toIso8601String(),
+        'items': items.map((e) => e.toJson()).toList(),
+        'payments': payments.map((e) => e.toJson()).toList(),
+        'editLog': editLog.map((e) => e.toJson()).toList(),
+        'amountReceived': amountReceived,
+        'changeGiven': changeGiven,
+      };
+
+  factory CompletedOrder.fromJson(Map<String, dynamic> json) {
+    final rawItems = json['items'] as List<dynamic>? ?? const [];
+    final rawPayments = json['payments'] as List<dynamic>?;
+    final rawEditLog = json['editLog'] as List<dynamic>? ?? const [];
+    final createdAt = DateTime.parse(json['createdAt'] as String);
+    final items = rawItems
+        .map((e) => OrderLineItem.fromJson(e as Map<String, dynamic>))
+        .toList();
+    final fallbackTotal =
+        items.fold<double>(0, (sum, item) => sum + item.lineTotal);
+    final payments = rawPayments != null
+        ? rawPayments
+            .map((e) => OrderPayment.fromJson(e as Map<String, dynamic>))
+            .toList()
+        : [
+            OrderPayment(
+              method: PaymentMethod.cash,
+              amount: (json['totalAmount'] as num?)?.toDouble() ?? fallbackTotal,
+              timestamp: createdAt,
+            ),
+          ];
+
+    return CompletedOrder(
+      id: json['id'] as String,
+      orderNumber: (json['orderNumber'] as num?)?.toInt(),
+      createdAt: createdAt,
+      items: items,
+      payments: payments,
+      editLog: rawEditLog
+          .map((e) => OrderEditEntry.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      amountReceived: (json['amountReceived'] as num?)?.toDouble(),
+      changeGiven: (json['changeGiven'] as num?)?.toDouble(),
     );
   }
 }

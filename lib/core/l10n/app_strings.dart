@@ -152,6 +152,13 @@ class AppStrings {
 
   // Inventory Tracking
   String get inventoryTitle => 'Inventory';
+  String get stockLogButton => 'Stock Log';
+  String get stockLogTitle => 'Stock Log';
+  String get stockLogFilterAll => 'All';
+  String get stockLogFilterOrders => 'From Orders';
+  String get stockLogFilterManual => 'Manual';
+  String get noStockTransactionsYet =>
+      'No inventory updates yet. Complete an order or adjust stock to see them here.';
   String get addInventoryItemButton => 'Add Item';
   String get editInventoryItemTitle => 'Edit Item';
   String get deleteInventoryItemButton => 'Delete Item';

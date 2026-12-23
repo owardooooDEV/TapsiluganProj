@@ -31,6 +31,18 @@ class MealIngredient {
       quantityPerMeal: quantityPerMeal ?? this.quantityPerMeal,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'inventoryItemId': inventoryItemId,
+        'quantityPerMeal': quantityPerMeal,
+      };
+
+  factory MealIngredient.fromJson(Map<String, dynamic> json) {
+    return MealIngredient(
+      inventoryItemId: json['inventoryItemId'] as String,
+      quantityPerMeal: (json['quantityPerMeal'] as num).toDouble(),
+    );
+  }
 }
 
 class Meal {
@@ -69,6 +81,36 @@ class Meal {
       photoPath: photoPath ?? this.photoPath,
       isManuallyOutOfStock: isManuallyOutOfStock ?? this.isManuallyOutOfStock,
       ingredients: ingredients ?? this.ingredients,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'price': price,
+        'category': category.name,
+        'photoPath': photoPath,
+        'isManuallyOutOfStock': isManuallyOutOfStock,
+        'ingredients': ingredients.map((e) => e.toJson()).toList(),
+      };
+
+  factory Meal.fromJson(Map<String, dynamic> json) {
+    final categoryName = json['category'] as String;
+    final category = MealCategory.values.firstWhere(
+      (c) => c.name == categoryName,
+      orElse: () => MealCategory.silog,
+    );
+    final rawIngredients = json['ingredients'] as List<dynamic>? ?? const [];
+    return Meal(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      price: (json['price'] as num).toDouble(),
+      category: category,
+      photoPath: json['photoPath'] as String?,
+      isManuallyOutOfStock: json['isManuallyOutOfStock'] as bool? ?? false,
+      ingredients: rawIngredients
+          .map((e) => MealIngredient.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
   }
 }

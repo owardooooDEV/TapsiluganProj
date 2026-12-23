@@ -211,7 +211,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                         label: strings.amountReceivedLabel,
                         value: _hasEnteredCash
                             ? formatPeso(_enteredAmount)
-                            : formattedTotal,
+                            : formatPeso(0),
                         valueColor: AppTheme.ink,
                         valueFontSize: 22,
                       ),

@@ -8,6 +8,7 @@ import '../../core/widgets/labeled_action_button.dart';
 import '../../data/models/inventory_item.dart';
 import '../../data/repositories/repository_providers.dart';
 import 'inventory_item_form_sheet.dart';
+import 'inventory_transactions_screen.dart';
 import 'stock_adjust_sheet.dart';
 
 class InventoryScreen extends ConsumerWidget {
@@ -58,7 +59,32 @@ class InventoryScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: LayoutBuilder(
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppTheme.spacingMd,
+              AppTheme.spacingSm,
+              AppTheme.spacingMd,
+              0,
+            ),
+            child: LabeledActionButton(
+              label: strings.stockLogButton,
+              icon: Icons.receipt_long_outlined,
+              variant: ActionButtonVariant.outlined,
+              expand: true,
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const InventoryTransactionsScreen(),
+                  ),
+                );
+              },
+            ),
+          ),
+          Expanded(
+            child: LayoutBuilder(
         builder: (context, constraints) {
           final isTablet = constraints.maxWidth >= 720;
           final rowCount = isTablet ? (sorted.length / 2).ceil() : sorted.length;
@@ -103,6 +129,9 @@ class InventoryScreen extends ConsumerWidget {
             },
           );
         },
+            ),
+          ),
+        ],
       ),
     );
   }

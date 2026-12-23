@@ -3,6 +3,7 @@ import '../models/meal.dart';
 
 /// Abstract contract for inventory & stock adjustments.
 abstract class InventoryRepository {
+  List<InventoryItem> get itemsSync;
   Future<List<InventoryItem>> getItems();
   Future<InventoryItem> addItem(InventoryItem item);
   Future<InventoryItem> updateItem(InventoryItem item);

@@ -1,13 +1,18 @@
 import '../models/inventory_item.dart';
+import '../models/inventory_transaction.dart';
 import '../models/meal.dart';
 import '../models/order.dart';
 import 'inventory_repository.dart';
+import 'inventory_transaction_repository.dart';
 import 'menu_repository.dart';
 import 'mock_seed_data.dart';
 import 'order_repository.dart';
 
 class InMemoryMenuRepository implements MenuRepository {
   final List<Meal> _meals = List.of(MockSeedData.initialMeals());
+
+  @override
+  List<Meal> get itemsSync => List.unmodifiable(_meals);
 
   @override
   Future<List<Meal>> getMeals() async => List.unmodifiable(_meals);
@@ -35,6 +40,9 @@ class InMemoryMenuRepository implements MenuRepository {
 
 class InMemoryInventoryRepository implements InventoryRepository {
   final List<InventoryItem> _items = List.of(MockSeedData.initialInventory());
+
+  @override
+  List<InventoryItem> get itemsSync => List.unmodifiable(_items);
 
   @override
   Future<List<InventoryItem>> getItems() async => List.unmodifiable(_items);
@@ -112,6 +120,11 @@ class InMemoryOrderRepository implements OrderRepository {
   );
 
   @override
+  List<CompletedOrder> get itemsSync => List.unmodifiable(
+        List.of(_orders)..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
+      );
+
+  @override
   Future<List<CompletedOrder>> getOrders() async {
     final sorted = List.of(_orders)
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -133,5 +146,26 @@ class InMemoryOrderRepository implements OrderRepository {
       _orders.insert(0, order);
     }
     return order;
+  }
+}
+
+class InMemoryInventoryTransactionRepository
+    implements InventoryTransactionRepository {
+  final List<InventoryTransaction> _transactions = [];
+
+  @override
+  List<InventoryTransaction> get itemsSync => List.unmodifiable(
+        List.of(_transactions)
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt)),
+      );
+
+  @override
+  Future<List<InventoryTransaction>> getTransactions() async => itemsSync;
+
+  @override
+  Future<void> recordTransactions(
+    List<InventoryTransaction> transactions,
+  ) async {
+    _transactions.insertAll(0, transactions);
   }
 }
