@@ -49,23 +49,6 @@ class SummaryScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: Text(strings.summaryTitle),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: AppTheme.spacingSm),
-            child: LabeledActionButton(
-              label: strings.viewPastOrdersButton,
-              icon: Icons.history,
-              variant: ActionButtonVariant.outlined,
-              onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const OrderHistoryScreen(),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(AppTheme.spacingMd),
@@ -133,6 +116,20 @@ class SummaryScreen extends ConsumerWidget {
                     ),
                   ),
                 ],
+                const SizedBox(height: AppTheme.spacingMd),
+                LabeledActionButton(
+                  label: strings.viewPastOrdersButton,
+                  icon: Icons.history,
+                  variant: ActionButtonVariant.outlined,
+                  expand: true,
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const OrderHistoryScreen(),
+                      ),
+                    );
+                  },
+                ),
               ],
             ),
           ),
@@ -218,14 +215,17 @@ class _MetricRow extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: isHighlight ? 22 : 19,
-            fontWeight: isHighlight ? FontWeight.w700 : FontWeight.w600,
-            color: AppTheme.ink,
+        Flexible(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: isHighlight ? 22 : 19,
+              fontWeight: isHighlight ? FontWeight.w700 : FontWeight.w600,
+              color: AppTheme.ink,
+            ),
           ),
         ),
+        const SizedBox(width: 12),
         Text(
           value,
           style: TextStyle(

@@ -349,16 +349,18 @@ class _MenuMealCard extends StatelessWidget {
                           onChanged: onToggleAvailable,
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          isAvailable
-                              ? strings.availableLabel
-                              : strings.soldOutLabel,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            color: isAvailable
-                                ? AppTheme.success
-                                : AppTheme.danger,
+                        Flexible(
+                          child: Text(
+                            isAvailable
+                                ? strings.availableLabel
+                                : strings.soldOutLabel,
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: isAvailable
+                                  ? AppTheme.success
+                                  : AppTheme.danger,
+                            ),
                           ),
                         ),
                       ],

@@ -101,18 +101,27 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          AppTheme.spacingMd,
-          AppTheme.spacingMd,
-          AppTheme.spacingMd,
-          AppTheme.spacingMd + bottomInset,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.9,
         ),
-        child: SingleChildScrollView(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppTheme.spacingMd,
+            AppTheme.spacingMd,
+            AppTheme.spacingMd,
+            AppTheme.spacingMd + bottomInset,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
               // Header
               Row(
                 children: [
@@ -218,9 +227,13 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                 onClear: _clear,
                 onBackspace: _backspace,
               ),
-              const SizedBox(height: AppTheme.spacingMd),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppTheme.spacingSm),
 
-              // Confirm & Save CTA
+              // Confirm & Save CTA (always pinned & visible)
               LabeledActionButton(
                 label: strings.confirmAndSaveOrder,
                 icon: Icons.check_circle_outline,
