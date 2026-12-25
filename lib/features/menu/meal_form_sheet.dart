@@ -32,7 +32,14 @@ const List<String> availableMealPhotos = [
   'assets/images/menu/canton.jpg',
   'assets/images/menu/miki_bihon.jpg',
   'assets/images/menu/lomi.jpg',
+  'assets/images/menu/sizzling_porkchop.jpg',
+  'assets/images/menu/sizzling_steak.jpg',
   'assets/images/menu/sizzling_sisig.jpg',
+  'assets/images/menu/sizzling_sisig_rice_egg.jpg',
+  'assets/images/menu/sizzling_burger.jpg',
+  'assets/images/menu/lechon_kawali.jpg',
+  'assets/images/menu/nilagang_baka.jpg',
+  'assets/images/menu/beef_pares.jpg',
 ];
 
 class MealFormResult {
